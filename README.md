@@ -1,25 +1,30 @@
 # Cycle
 
+[![Test and deploy](https://github.com/agam1234555/period-tracker/actions/workflows/pages.yml/badge.svg)](https://github.com/agam1234555/period-tracker/actions/workflows/pages.yml)
+
 A private period tracker that runs in the browser, works offline and keeps every entry on your device.
 
 **[Open the demo](https://agam1234555.github.io/period-tracker/?demo)** (made-up data) · **[Use the real app](https://agam1234555.github.io/period-tracker/)** (starts empty)
 
 ![Today, calendar and insights screens, plus the calendar in dark mode](docs/screenshots/overview.png)
 
-React 19 · TypeScript · Vite · Dexie (IndexedDB) · installable PWA · 265 tests
+**Stack:** React 19, TypeScript, Vite 8, Dexie 4 (IndexedDB), installable PWA, Vitest, Python for the reference engine, GitHub Actions, live on GitHub Pages. 265 tests.
 
 ## Contents
 
-- [What it does](#what-it-does)
-- [How good are the predictions?](#how-good-are-the-predictions)
-- [How it works](#how-it-works)
-- [Run it locally](#run-it-locally)
-- [Project structure](#project-structure)
-- [Testing](#testing)
-- [Design decisions](#design-decisions)
-- [Limits and next steps](#limits-and-next-steps)
+1. [What it does](#1-what-it-does)
+2. [How good are the predictions?](#2-how-good-are-the-predictions)
+3. [How it works](#3-how-it-works)
+4. [Run it locally](#4-run-it-locally)
+5. [Project structure](#5-project-structure)
+6. [Testing](#6-testing)
+7. [Where each feature lives](#7-where-each-feature-lives)
+8. [Design decisions](#8-design-decisions)
+9. [Bugs found and fixed](#9-bugs-found-and-fixed)
+10. [Limits and next steps](#10-limits-and-next-steps)
+11. [Interview cheat sheet](#11-interview-cheat-sheet)
 
-## What it does
+## 1. What it does
 
 - **Forecast** of the next period as a date range, with a best guess, a confidence level and the reason behind it.
 - **Tap once to start, once to end.** The days in between are filled in for you.
@@ -30,7 +35,7 @@ React 19 · TypeScript · Vite · Dexie (IndexedDB) · installable PWA · 265 te
 
 There are no accounts, no server and no analytics. The only network traffic is loading the app itself.
 
-## How good are the predictions?
+## 2. How good are the predictions?
 
 I tested the method on FedCycleData: 1,665 cycles, 157 people with ovulation data. The question was how many days off the next period prediction is.
 
@@ -53,7 +58,7 @@ That table assumes ovulation is detected correctly. Home thermometers are noisy,
 
 *Average error in days, sheet Blend_Range.* The blend is better overall, but slightly worse for people whose temperature readings are very messy.
 
-## How it works
+## 3. How it works
 
 ```mermaid
 flowchart LR
@@ -70,7 +75,7 @@ flowchart LR
 3. **Ovulation model.** Three days at least above the previous six, with the last one 0.2 °C higher, confirm ovulation. The person's own luteal length gives the next start.
 4. **Blend.** Each model is weighted by how wrong it has been for this person. The history is replayed from the logs every time, so an edit or undo can never leave stale numbers.
 
-## Run it locally
+## 4. Run it locally
 
 Needs Node.js 22 or newer. No keys or accounts.
 
@@ -83,7 +88,7 @@ npm run dev        # http://localhost:5173  (add ?demo for sample data)
 
 Other commands: `npm test`, `npm run build`, `npm run preview`, `npm run lint`.
 
-## Project structure
+## 5. Project structure
 
 ```
 src/
@@ -99,13 +104,24 @@ research/        backtest script and results workbook
 scripts/         regenerates the golden fixtures
 ```
 
-## Testing
+## 6. Testing
 
 265 tests cover the engine, logging rules, backup, insights and interface logic. The engine exists twice, in Python for research and TypeScript for the app. Golden tests run both on the same inputs, so they cannot drift apart. Every push to `main` runs lint, tests and build before the site is deployed.
 
 To change the engine: edit `python/analyze.py` and `src/engine/analyze.ts` together, run `npm run golden`, then `npm test`.
 
-## Design decisions
+## 7. Where each feature lives
+
+| Feature | Where it is |
+|---|---|
+| Next-period forecast | `src/engine/analyze.ts`, `src/engine/blend.ts`, `src/engine/forecast.ts` |
+| One tap to start or end a period | `src/periodLogging.ts`, `src/ui/PeriodBar.tsx` |
+| Calendar and day marks | `src/ui/Calendar.tsx`, `src/ui/dayMarks.ts` |
+| Symptom insights | `src/insights.ts`, `src/ui/InsightsCard.tsx` |
+| Backup and restore | `src/backup.ts`, `src/ui/BackupPanel.tsx` |
+| Demo with sample data | `src/demo.ts` |
+
+## 8. Design decisions
 
 | Decision | Why |
 |---|---|
@@ -114,8 +130,24 @@ To change the engine: edit `python/analyze.py` and `src/engine/analyze.ts` toget
 | Untracked cycles are ignored in insights | "Did not log" is not the same as "had no symptoms". |
 | Demo uses a separate database | Trying the sample data can never touch a real log. |
 
-## Limits and next steps
+## 9. Bugs found and fixed
+
+| Bug | Cause | Fix |
+|---|---|---|
+| Every bar in the cycle chart had the same height | The bars had no fixed-height parent to measure against | Each bar sits in its own track (`HistoryCard.tsx`) |
+
+## 10. Limits and next steps
 
 - Predictions are estimates. They are **not contraception and not medical advice**.
 - Clearing browser data deletes the log, which is why the app reminds you to back up.
 - LH test results are stored but do not affect the forecast yet.
+
+## 11. Interview cheat sheet
+
+**Why is there no backend?** The app needs none, and data that never leaves the phone cannot leak from a server.
+
+**How do the Python and TypeScript engines stay the same?** Golden tests run both on the same inputs and compare the results.
+
+**How does a new user get a forecast?** A recency-weighted average is pulled towards 29 days until there is enough history.
+
+**Why blend two models?** Trusting ovulation is best with clean temperatures and worst with noisy ones, so each model is weighted by its past errors.
