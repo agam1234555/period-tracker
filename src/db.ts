@@ -1,5 +1,6 @@
 // IndexedDB storage via Dexie. All data stays on the device.
 import Dexie, { type EntityTable } from 'dexie'
+import { isDemo } from './demo'
 import type { DayRecord, Days } from './engine/analyze'
 
 export interface DayRow extends DayRecord {
@@ -10,7 +11,8 @@ export interface MetaRow {
   value: unknown
 }
 
-export const db = new Dexie('cycle') as Dexie & {
+// The demo (?demo) has its own database, so sample data can never mix with someone's real log.
+export const db = new Dexie(isDemo() ? 'cycle-demo' : 'cycle') as Dexie & {
   days: EntityTable<DayRow, 'date'>
   meta: EntityTable<MetaRow, 'key'>
 }

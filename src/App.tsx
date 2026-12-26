@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { loadDays, saveDays } from './db'
+import { isDemo } from './demo'
 import { isoDay, todayDayNum, type DayRecord, type Days } from './engine/analyze'
 import { forecast } from './engine/forecast'
 import { computeInsights } from './insights'
@@ -19,6 +20,7 @@ import { TabBar } from './ui/TabBar'
 import { TABS, type Tab } from './ui/tabs'
 import { subscribeDateRollover } from './ui/today'
 
+const DEMO = isDemo()
 const NO_DAYS: Days = {} // stable reference while the first query loads
 const longDate = (n: number) => new Date(n * 864e5).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
 
@@ -62,6 +64,12 @@ export default function App() {
 
   return (
     <>
+      {DEMO && (
+        <aside className="demo-bar">
+          <span>Demo with made-up data. Change anything you like.</span>
+          <a href={import.meta.env.BASE_URL}>Use the real app</a>
+        </aside>
+      )}
       <main id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         <header className="title">
           <h1>{TABS.find((x) => x.id === tab)!.label}</h1>
@@ -98,6 +106,7 @@ export default function App() {
             <section className="card">
               <div className="lbl">About</div>
               <p>Everything you log stays on this device. There are no accounts and nothing is sent anywhere.</p>
+              {!DEMO && <p><a href="?demo">Look around with sample data</a> (kept separate from yours)</p>}
               <small>Predictions are estimates, not medical advice or contraception.</small>
             </section>
           </>

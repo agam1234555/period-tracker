@@ -5,6 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 // Set BASE_PATH=/repo-name/ when deploying to GitHub Pages. Cloudflare Pages: leave unset.
 export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
+  build: { target: 'es2022' }, // main.tsx uses top-level await
   plugins: [
     react(),
     VitePWA({

@@ -134,8 +134,14 @@ input[aria-invalid="true"] { border-color: var(--danger); outline-color: var(--d
 .hist .bars { display: flex; align-items: flex-end; gap: 4px; height: 110px; margin: 6px 0 10px; }
 .hist .barcol { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; }
 .hist .barcol .lbl { font-size: .7rem; }
+.hist .track { flex: 1; min-height: 0; width: 100%; display: flex; align-items: flex-end; justify-content: center; } /* bars scale to this, not to the column incl. its number */
 .hist .bar { width: 100%; max-width: 28px; min-height: 2px; border-radius: 6px 6px 2px 2px; background: var(--accent); opacity: .85; }
 .hist .cycles { list-style: none; margin: 8px 0; padding: 0; }
 .hist .cycles li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .hist .cycles li.dim { opacity: .6; }
 .hist .len { font-weight: 600; white-space: nowrap; }
+
+/* Demo mode banner */
+.demo-bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; padding: 8px 16px; background: var(--text); color: var(--bg); font-size: .85rem; }
+.demo-bar a { color: inherit; font-weight: 600; }
+.card a { color: var(--accent); }

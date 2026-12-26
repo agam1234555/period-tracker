@@ -1,45 +1,121 @@
-# Cycle (period tracker PWA)
+# Cycle
 
-React + TypeScript + Vite, `vite-plugin-pwa`, IndexedDB via Dexie. All data stays on the device.
+A private period tracker that runs in the browser, works offline and keeps every entry on your device.
 
-## Run
-    npm install
-    npm test          # full suite: TS engine vs Python reference, blend, forecast, UI logic
-    npm run dev       # http://localhost:5173
-    npm run build     # production build + service worker (dist/)
-    npm run preview   # test the installable PWA build locally
+**[Open the demo](https://agam1234555.github.io/period-tracker/?demo)** (made-up data) · **[Use the real app](https://agam1234555.github.io/period-tracker/)** (starts empty)
 
-## Layout
-- `src/engine/analyze.ts`  prediction engine (pure TS). Port of Phase 1 `analyze()`.
-- `src/engine/analyze.test.ts` golden tests + pinned Phase 1 behaviour.
-- `src/engine/__fixtures__/golden.json` generated from the Python reference.
-- `python/analyze.py` the Python reference engine (single source for backtests).
-- `scripts/make_golden.py` regenerates fixtures: `npm run golden` (needs Python 3).
-- `src/engine/blend.ts` weighting of cycle-length vs ovulation prediction + range rule (settings in `DEFAULT_CONFIG`). Python reference: `python/blend_ref.py`; fixtures `__fixtures__/blend_fixtures.json`.
-- `src/engine/forecast.ts` glue the UI calls: `forecast(days, today)`. Rebuilds the per-user error track from the logs on every call (replay), so edits/undo can never leave stale state.
-- `src/db.ts` Dexie storage (`loadDays`, `saveDays` in one transaction, meta values).
-- `src/App.tsx` + `src/ui/` the UI: forecast card, start/end period bar, month calendar with markers, collapsible day editor (period, flow, symptoms, mood, optional temperature and LH), insights card, undo.
-- `src/periodLogging.ts` start/end period logic (tap once to start, once to end; days between are filled).
-- `src/symptoms.ts` fixed symptom checklist + 1-5 mood. Keys are stored in data and must never be renamed.
-- `src/insights.ts` where symptoms and mood fall in the cycle (reads logs only; never feeds the forecast).
-- `src/backup.ts`, `src/backupReminder.ts`, `src/persist.ts` export/restore, reminder rule, storage persistence request.
-- `research/` Phase 1 backtest script and results workbook (evidence behind the engine constants).
+![Today, calendar and insights screens, plus the calendar in dark mode](docs/screenshots/overview.png)
 
-## Status
-Built: forecast, calendar, start/end period logging, flow, symptoms, mood, insights, backup/restore, offline install.
-Temperature and LH are optional extras for the few people who measure them; the forecast works from period dates alone.
-Not planned: LH as a third predictor (most people do not measure LH, so it would serve a small group).
-Ideas for later: three-state LH field, symptom severity, a "merge tags" style cleanup if free text is ever added.
+React 19 · TypeScript · Vite · Dexie (IndexedDB) · installable PWA · 265 tests
 
-## Changing the engine (rule)
-1. Edit `python/analyze.py` and `src/engine/analyze.ts` together.
-2. `npm run golden`, then `npm test`. Any failing case = the two copies disagree.
-3. Rerun the Colab backtest (`phase1_all_in_one.py`) if the change affects predictions.
+## Contents
 
-## Deploy
-- Cloudflare Pages: build command `npm run build`, output `dist`.
-- GitHub Pages: build with `BASE_PATH=/your-repo-name/ npm run build`.
+- [What it does](#what-it-does)
+- [How good are the predictions?](#how-good-are-the-predictions)
+- [How it works](#how-it-works)
+- [Run it locally](#run-it-locally)
+- [Project structure](#project-structure)
+- [Testing](#testing)
+- [Design decisions](#design-decisions)
+- [Limits and next steps](#limits-and-next-steps)
 
-## Engine inputs to remember
-`analyze()` returns `lenPred`, `lenHw`, `ovPred` (days since last start). When ovulation is confirmed, `proj[0]` is the
-OVULATION forecast, so never feed `proj[0]` into the blend as the cycle-length prediction; use `lenPred`/`lenHw`.
+## What it does
+
+- **Forecast** of the next period as a date range, with a best guess, a confidence level and the reason behind it.
+- **Tap once to start, once to end.** The days in between are filled in for you.
+- **Calendar** with period, predicted, fertile and ovulation days. Flow shows as darker or lighter red.
+- **Symptoms and mood**, with insights such as "cramps are concentrated during your period".
+- **Optional body temperature.** Three raised days in a row confirm ovulation and sharpen the forecast.
+- **Backup and restore** to a file, one-step undo, dark mode, and full use without internet.
+
+There are no accounts, no server and no analytics. The only network traffic is loading the app itself.
+
+## How good are the predictions?
+
+I tested the method on FedCycleData: 1,665 cycles, 157 people with ovulation data. The question was how many days off the next period prediction is.
+
+| Method | Average error | Within ±2 days |
+|---|---:|---:|
+| Cycle length only | 2.11 days | 69.0% |
+| Confirmed ovulation + 14 days | 1.88 days | 75.9% |
+| **Confirmed ovulation + the person's own luteal length** | **1.31 days** | **87.1%** |
+
+*1,371 scored cycles. Source: [`research/phase1_results.xlsx`](research/phase1_results.xlsx), sheet Task2_NextPeriod.*
+
+That table assumes ovulation is detected correctly. Home thermometers are noisy, so I simulated noisy detection too:
+
+| Detection quality | Cycle length only | Always trust ovulation | Blend used in the app |
+|---|---:|---:|---:|
+| Clean | 2.19 | 1.88 | **1.81** |
+| Medium | 2.17 | 2.50 | **2.04** |
+| Messy | **2.13** | 3.09 | 2.21 |
+| All | 2.18 | 2.20 | **1.92** |
+
+*Average error in days, sheet Blend_Range.* The blend is better overall, but slightly worse for people whose temperature readings are very messy.
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Logged days<br/>IndexedDB] --> B[analyze.ts<br/>cycles, luteal length]
+  B --> C[Cycle-length<br/>prediction]
+  B --> D[Ovulation-based<br/>prediction]
+  C --> E[blend.ts<br/>weights by past errors]
+  D --> E
+  E --> F[Date range<br/>shown on screen]
+```
+
+1. **Cycles.** Period days are grouped into runs. Lengths outside 15 to 60 days, or far from the person's median, are left out because they usually mean a missed log.
+2. **Length model.** A recency-weighted average (half-life of 4 cycles) is pulled towards a population average of 29 days while there is little history.
+3. **Ovulation model.** Three days at least above the previous six, with the last one 0.2 °C higher, confirm ovulation. The person's own luteal length gives the next start.
+4. **Blend.** Each model is weighted by how wrong it has been for this person. The history is replayed from the logs every time, so an edit or undo can never leave stale numbers.
+
+## Run it locally
+
+Needs Node.js 22 or newer. No keys or accounts.
+
+```bash
+git clone https://github.com/agam1234555/period-tracker.git
+cd period-tracker
+npm install
+npm run dev        # http://localhost:5173  (add ?demo for sample data)
+```
+
+Other commands: `npm test`, `npm run build`, `npm run preview`, `npm run lint`.
+
+## Project structure
+
+```
+src/
+  engine/        prediction engine, pure TypeScript, plus golden fixtures
+  ui/            screens and controls
+  App.tsx        tabs, undo, wiring
+  db.ts          storage (Dexie, one transaction per save)
+  demo.ts        sample data for ?demo, kept in its own database
+  insights.ts    where symptoms and mood fall in the cycle
+  backup.ts      export, validation and restore
+python/          reference version of the engine
+research/        backtest script and results workbook
+scripts/         regenerates the golden fixtures
+```
+
+## Testing
+
+265 tests cover the engine, logging rules, backup, insights and interface logic. The engine exists twice, in Python for research and TypeScript for the app. Golden tests run both on the same inputs, so they cannot drift apart. Every push to `main` runs lint, tests and build before the site is deployed.
+
+To change the engine: edit `python/analyze.py` and `src/engine/analyze.ts` together, run `npm run golden`, then `npm test`.
+
+## Design decisions
+
+| Decision | Why |
+|---|---|
+| No server at all | Cycle data is sensitive. Data that never leaves the phone cannot leak from a server. |
+| A range, not one date | Cycles vary. One date would look more certain than it is. |
+| Untracked cycles are ignored in insights | "Did not log" is not the same as "had no symptoms". |
+| Demo uses a separate database | Trying the sample data can never touch a real log. |
+
+## Limits and next steps
+
+- Predictions are estimates. They are **not contraception and not medical advice**.
+- Clearing browser data deletes the log, which is why the app reminds you to back up.
+- LH test results are stored but do not affect the forecast yet.

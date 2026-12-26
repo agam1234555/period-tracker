@@ -36,7 +36,7 @@ export function HistoryCard({ history: h }: { history: History }) {
             {bars.values.map((v, i) => (
               <div key={i} className="barcol">
                 <span className="lbl">{v}</span>
-                <div className="bar" style={{ height: `${barPct(v, bars.top)}%` }} />
+                <div className="track"><div className="bar" style={{ height: `${barPct(v, bars.top)}%` }} /></div>
               </div>
             ))}
           </div>
