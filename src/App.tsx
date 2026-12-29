@@ -9,6 +9,7 @@ import { computeHistory } from './history'
 import { RELOCK_MS } from './lock'
 import { cycleNotes } from './notes'
 import { ageOf, fertileShown, limitsFor, priorFor, type Profile } from './profile'
+import { listPeriods, periodSpan } from './periods'
 import { buildReport } from './report'
 import { periodInProgress, type Change } from './periodLogging'
 import { ForecastCard } from './ui/ForecastCard'
@@ -21,6 +22,7 @@ import { BackupPanel } from './ui/BackupPanel'
 import { SetupCard } from './ui/SetupCard'
 import { LockScreen } from './ui/LockScreen'
 import { NotesCard } from './ui/NotesCard'
+import { PeriodsCard } from './ui/PeriodsCard'
 import { Report } from './ui/Report'
 import { LockCard, ProfileCard } from './ui/Settings'
 import { Sheet } from './ui/Sheet'
@@ -34,6 +36,7 @@ const DEMO = isDemo()
 const NO_DAYS: Days = {} // stable reference while the first query loads
 const NO_PROFILE: Profile = {}
 const fullDate = (n: number) => new Date(n * 864e5).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
+const shortDate = (n: number) => new Date(n * 864e5).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
 const longDate = (n: number) => new Date(n * 864e5).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
 
 /** Asks for the passcode, if one is set, on opening and after a minute in the background. */
@@ -76,6 +79,8 @@ function Main() {
   const notes = useMemo(() => cycleNotes(history, limitsFor(age)), [history, age])
   const [report, setReport] = useState(false)
   const ongoing = useMemo(() => periodInProgress(days, today), [days, today])
+  const openStart = ongoing?.start ?? null
+  const periods = useMemo(() => listPeriods(days, openStart), [days, openStart])
 
   const wide = useWide()
   const vibe = vibeOf(f, ongoing?.dayNumber ?? null, today, showFertile)
@@ -101,14 +106,14 @@ function Main() {
   }
   const closeSheet = useCallback(() => setSheet(false), [])
   const selectTab = (next: Tab) => { setTab(next); setSheet(false); setReport(false); window.scrollTo?.(0, 0) }
-  /** Open the calendar on the day the unlogged period was expected. */
-  const findMissed = () => {
-    if (!f) return
-    const d = today - f.lateBy, at = new Date(d * 864e5)
+  const openDay = (d: number) => {
+    const at = new Date(d * 864e5)
     setSel(d)
     setView({ y: at.getUTCFullYear(), m: at.getUTCMonth() })
     selectTab('calendar')
   }
+  /** Open the calendar on the day the unlogged period was expected. */
+  const findMissed = () => { if (f) openDay(today - f.lateBy) }
   const setup = loaded !== undefined && Object.keys(days).length === 0 && !setupSkipped
   const onDayChange = (date: string, next: DayRecord) => apply([{ date, next }])
 
@@ -131,7 +136,7 @@ function Main() {
           ? <SetupCard today={today} profile={profile} onProfile={saveProfile} onApply={apply} onSkip={() => setSetupSkipped(true)} />
           : (
             <div className="split">
-              <ForecastCard f={f} days={days} today={today} ongoing={ongoing} showFertile={showFertile} expect={expect} onMissed={findMissed} />
+              <ForecastCard f={f} days={days} today={today} ongoing={ongoing} showFertile={showFertile} expect={expect} lastPeriod={periods.length ? periodSpan(periods[0], shortDate) : null} onMissed={findMissed} />
               <div className="side">
                 <PeriodBar days={days} today={today} sel={today} ongoing={ongoing} onApply={apply} />
                 <DayEditor day={today} today={today} log={days[isoDay(today)]} onChange={onDayChange} />
@@ -154,6 +159,7 @@ function Main() {
         {tab === 'insights' && !report && (
           <div className="cols">
             <NotesCard notes={notes} />
+            <PeriodsCard periods={periods} today={today} onOpen={openDay} />
             <HistoryCard history={history} />
             <InsightsCard insights={insights} days={days} />
             {history.rows.length > 0 && <button className="secondary" onClick={() => { setReport(true); window.scrollTo?.(0, 0) }}>Make a summary for a doctor</button>}

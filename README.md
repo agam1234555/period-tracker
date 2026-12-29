@@ -8,7 +8,7 @@ A private period tracker that runs in the browser, works offline and keeps every
 
 ![Today, calendar and insights screens, plus Today in dark mode](docs/screenshots/overview.png)
 
-**Stack:** React 19, TypeScript, Vite 8, Dexie 4 (IndexedDB), installable PWA, Vitest, Python for the reference engine, GitHub Actions, live on GitHub Pages. 302 tests.
+**Stack:** React 19, TypeScript, Vite 8, Dexie 4 (IndexedDB), installable PWA, Vitest, Python for the reference engine, GitHub Actions, live on GitHub Pages. 305 tests.
 
 ## Contents
 
@@ -30,6 +30,7 @@ A private period tracker that runs in the browser, works offline and keeps every
 - **Age-aware start.** A 15-year-old starts from a longer, more variable cycle than a 35-year-old. A known usual length can be entered too.
 - **Tap once to start, once to end.** The days in between are filled in for you.
 - **Calendar** with period, predicted, fertile and ovulation days, for the next four cycles. Flow shows as darker or lighter red.
+- **Past periods** with start and end dates, flow and symptoms.
 - **Doctor summary** to print or copy, and notes when cycles fall outside published ranges for that age.
 - **Symptoms and mood**, with insights such as "cramps are concentrated during your period".
 - **Optional body temperature.** Three raised days in a row confirm ovulation and sharpen the forecast. Fevers and gaps are ignored, and a positive LH test is used when temperatures are missing.
@@ -132,7 +133,7 @@ scripts/         regenerates the golden fixtures
 
 ## 6. Testing
 
-302 tests cover the engine, logging rules, backup, insights and interface logic. The engine exists twice, in Python for research and TypeScript for the app. Golden tests run both on the same inputs, so they cannot drift apart. Every push to `main` runs lint, tests and build before the site is deployed.
+305 tests cover the engine, logging rules, backup, insights and interface logic. The engine exists twice, in Python for research and TypeScript for the app. Golden tests run both on the same inputs, so they cannot drift apart. Every push to `main` runs lint, tests and build before the site is deployed.
 
 To change the engine: edit `python/analyze.py` and `src/engine/analyze.ts` together, run `npm run golden`, then `npm test`.
 
@@ -146,6 +147,7 @@ To change the engine: edit `python/analyze.py` and `src/engine/analyze.ts` toget
 | Symptom insights | `src/insights.ts`, `src/ui/InsightsCard.tsx` |
 | Backup and restore | `src/backup.ts`, `src/crypto.ts`, `src/ui/BackupPanel.tsx` |
 | Age and usual cycle length | `src/profile.ts`, `src/ui/AboutYou.tsx` |
+| Past periods | `src/periods.ts`, `src/ui/PeriodsCard.tsx` |
 | Doctor summary and notes | `src/report.ts`, `src/notes.ts` |
 | Passcode | `src/lock.ts`, `src/ui/LockScreen.tsx` |
 | Demo with sample data | `src/demo.ts` |

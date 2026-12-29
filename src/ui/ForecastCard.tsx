@@ -8,9 +8,9 @@ import { ringSeeds } from './ringDays'
 const fmt = (n: number) => new Date(n * 864e5).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
 const fmtDay = (n: number) => new Date(n * 864e5).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
 
-interface Props { f: Forecast | null; days: Days; today: number; ongoing: InProgress | null; showFertile: boolean; expect: string | null; onMissed: () => void }
+interface Props { f: Forecast | null; days: Days; today: number; ongoing: InProgress | null; showFertile: boolean; expect: string | null; lastPeriod: string | null; onMissed: () => void }
 
-export function ForecastCard({ f, days, today, ongoing, showFertile, expect, onMissed }: Props) {
+export function ForecastCard({ f, days, today, ongoing, showFertile, expect, lastPeriod, onMissed }: Props) {
   if (!f) return <section className="hero empty"><p>Log the day your period starts and your forecast appears here.</p></section>
   const t = forecastText(f, fmt)
   return (
@@ -26,6 +26,7 @@ export function ForecastCard({ f, days, today, ongoing, showFertile, expect, onM
       {t.askMissed && !ongoing && <button className="secondary" onClick={onMissed}>Add a missed period</button>}
       <dl className="facts">
         <div><dt>Cycle day</dt><dd>{f.cycleDay}</dd></div>
+        {lastPeriod && !ongoing && <div><dt>Last period</dt><dd>{lastPeriod}</dd></div>}
         {t.best && <div><dt>Best guess</dt><dd>{t.best}</dd></div>}
         {showFertile && f.late === 'on-time' && <div><dt>Fertile window</dt><dd>{t.fertile}</dd></div>}
       </dl>

@@ -19,8 +19,8 @@ export function Report({ r, onClose }: { r: ReportData; onClose: () => void }) {
       {r.cycles.length > 0 && (
         <table>
           <caption>Recent cycles</caption>
-          <thead><tr><th scope="col">Started</th><th scope="col">Cycle</th><th scope="col">Period</th></tr></thead>
-          <tbody>{r.cycles.map((c) => <tr key={c.start}><td>{c.start}</td><td>{c.length}</td><td>{c.period}</td></tr>)}</tbody>
+          <thead><tr><th scope="col">Period started</th><th scope="col">Ended</th><th scope="col">Cycle</th></tr></thead>
+          <tbody>{r.cycles.map((c) => <tr key={c.start}><td>{c.start}</td><td>{c.end}</td><td>{c.length}</td></tr>)}</tbody>
         </table>
       )}
       {r.symptoms.length > 0 && <><h3>Symptom patterns</h3><ul>{r.symptoms.map((n) => <li key={n}>{n}</li>)}</ul></>}
