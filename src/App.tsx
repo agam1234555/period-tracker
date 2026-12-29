@@ -18,6 +18,7 @@ import { Calendar, type View } from './ui/Calendar'
 import { DayEditor } from './ui/DayEditor'
 import { InsightsCard } from './ui/InsightsCard'
 import { HistoryCard } from './ui/HistoryCard'
+import { InstallCard } from './ui/InstallCard'
 import { BackupPanel } from './ui/BackupPanel'
 import { SetupCard } from './ui/SetupCard'
 import { LockScreen } from './ui/LockScreen'
@@ -29,6 +30,7 @@ import { Sheet } from './ui/Sheet'
 import { TabBar } from './ui/TabBar'
 import { TABS, type Tab } from './ui/tabs'
 import { VIBE_TEXT, vibeOf } from './ui/vibe'
+import { useBack } from './ui/useBack'
 import { useWide } from './ui/useWide'
 import { subscribeDateRollover } from './ui/today'
 
@@ -106,6 +108,12 @@ function Main() {
   }
   const closeSheet = useCallback(() => setSheet(false), [])
   const selectTab = (next: Tab) => { setTab(next); setSheet(false); setReport(false); window.scrollTo?.(0, 0) }
+  const sheetOpen = sheet && !wide && tab === 'calendar', reportOpen = report && tab === 'insights'
+  useBack((tab === 'today' ? 0 : 1) + (sheetOpen || reportOpen ? 1 : 0), () => {
+    if (sheetOpen) setSheet(false)
+    else if (reportOpen) setReport(false)
+    else selectTab('today')
+  })
   const openDay = (d: number) => {
     const at = new Date(d * 864e5)
     setSel(d)
@@ -138,7 +146,7 @@ function Main() {
             <div className="split">
               <ForecastCard f={f} days={days} today={today} ongoing={ongoing} showFertile={showFertile} expect={expect} lastPeriod={periods.length ? periodSpan(periods[0], shortDate) : null} onMissed={findMissed} />
               <div className="side">
-                <PeriodBar days={days} today={today} sel={today} ongoing={ongoing} onApply={apply} />
+                <PeriodBar days={days} today={today} sel={today} ongoing={ongoing} onApply={apply} onOtherDay={() => openDay(today)} />
                 <DayEditor day={today} today={today} log={days[isoDay(today)]} onChange={onDayChange} />
               </div>
             </div>
@@ -155,7 +163,7 @@ function Main() {
           </div>
         )}
 
-        {tab === 'insights' && report && <Report r={buildReport(history, insights, notes, age, today, fullDate)} onClose={() => setReport(false)} />}
+        {reportOpen && <Report r={buildReport(history, insights, notes, age, today, fullDate)} onClose={() => setReport(false)} />}
         {tab === 'insights' && !report && (
           <div className="cols">
             <NotesCard notes={notes} />
@@ -171,12 +179,7 @@ function Main() {
             <ProfileCard profile={profile} year={year} onChange={saveProfile} />
             <LockCard />
             <BackupPanel onRestored={() => setLast(null)} />
-            {!matchMedia('(display-mode: standalone)').matches && (
-              <section className="card">
-                <h2>Keep it on your phone</h2>
-                <p>On iPhone, open the Share menu in Safari and choose Add to Home Screen. On Android, choose Install app in the browser menu. Browsers can clear data from sites that are not installed.</p>
-              </section>
-            )}
+            <InstallCard />
             <section className="card">
               <h2>About</h2>
               <p>Everything you log stays on this device. There are no accounts and nothing is sent anywhere.</p>
@@ -188,7 +191,8 @@ function Main() {
         </div>
       </main>
 
-      <Sheet open={sheet && !wide && tab === 'calendar'} title={longDate(sel)} onClose={closeSheet}>
+      <Sheet open={sheetOpen} title={longDate(sel)} onClose={closeSheet}>
+        {sel <= today && <PeriodBar days={days} today={today} sel={sel} ongoing={ongoing} onApply={apply} />}
         <DayEditor day={sel} today={today} log={days[isoDay(sel)]} onChange={onDayChange} />
       </Sheet>
 

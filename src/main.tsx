@@ -7,7 +7,10 @@ import App from './App.tsx'
 import { eraseEverything, replaceAllDays } from './db'
 import { demoDays, isDemo } from './demo'
 import { todayDayNum } from './engine/analyze'
+import { listenForInstall } from './install'
 import { requestPersistence } from './persist'
+
+listenForInstall()
 
 if (isDemo()) {
   await eraseEverything() // the demo starts fresh every time, settings and passcode included

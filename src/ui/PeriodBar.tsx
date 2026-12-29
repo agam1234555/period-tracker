@@ -6,9 +6,9 @@ import { endPeriod, logStart, startPeriod, tooSoonAfter, type Change, type InPro
 
 const fmt = (n: number) => new Date(n * 864e5).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
 
-interface Props { days: Days; today: number; sel: number; ongoing: InProgress | null; onApply: (changes: Change[]) => void }
+interface Props { days: Days; today: number; sel: number; ongoing: InProgress | null; onApply: (changes: Change[]) => void; onOtherDay?: () => void }
 
-export function PeriodBar({ days, today, sel, ongoing, onApply }: Props) {
+export function PeriodBar({ days, today, sel, ongoing, onApply, onOtherDay }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [askDay, setAskDay] = useState<number | null>(null) // a start that looks too early, waiting for an answer
   const log = days[isoDay(sel)]
@@ -42,9 +42,10 @@ export function PeriodBar({ days, today, sel, ongoing, onApply }: Props) {
             : `Past your usual ${ongoing.expectedLen} days. Tap below when it ends.`}
         </p>
         <div className="stack">
-          <button className="primary" onClick={() => end(today)}>Period ended today</button>
+          <button className={ongoing.start === today ? 'secondary' : 'primary'} onClick={() => end(today)}>Period ended today</button>
           {canEndSel && <button className="secondary" onClick={() => end(sel)}>It ended on {fmt(sel)}</button>}
         </div>
+        {onOtherDay && <button className="link other" onClick={onOtherDay}>Ended on another day?</button>}
         {error && <div role="alert" className="err">{error}</div>}
       </section>
     )
@@ -70,6 +71,7 @@ export function PeriodBar({ days, today, sel, ongoing, onApply }: Props) {
       <button className="primary" disabled={future} onClick={start}>
         {sel === today ? 'Period started today' : `Period started ${fmt(sel)}`}
       </button>
+      {onOtherDay && <button className="link other" onClick={onOtherDay}>Started on another day?</button>}
       {future && <p className="lbl">Pick today or an earlier day on the calendar.</p>}
       {error && <div role="alert" className="err">{error}</div>}
     </section>
