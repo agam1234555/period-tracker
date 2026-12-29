@@ -6,9 +6,9 @@ A private period tracker that runs in the browser, works offline and keeps every
 
 **[Open the demo](https://agam1234555.github.io/period-tracker/?demo)** (made-up data) · **[Use the real app](https://agam1234555.github.io/period-tracker/)** (starts empty)
 
-![Today, calendar and insights screens, plus the calendar in dark mode](docs/screenshots/overview.png)
+![Today, calendar and insights screens, plus Today in dark mode](docs/screenshots/overview.png)
 
-**Stack:** React 19, TypeScript, Vite 8, Dexie 4 (IndexedDB), installable PWA, Vitest, Python for the reference engine, GitHub Actions, live on GitHub Pages. 265 tests.
+**Stack:** React 19, TypeScript, Vite 8, Dexie 4 (IndexedDB), installable PWA, Vitest, Python for the reference engine, GitHub Actions, live on GitHub Pages. 300 tests.
 
 ## Contents
 
@@ -26,11 +26,14 @@ A private period tracker that runs in the browser, works offline and keeps every
 
 ## 1. What it does
 
-- **Forecast** of the next period as a date range, with a best guess, a confidence level and the reason behind it.
+- **Forecast** of the next period as a date range, with a best guess and the reason behind it. If a period is late, the forecast moves on and asks about a missed entry.
+- **Age-aware start.** A 15-year-old starts from a longer, more variable cycle than a 35-year-old. A known usual length can be entered too.
 - **Tap once to start, once to end.** The days in between are filled in for you.
-- **Calendar** with period, predicted, fertile and ovulation days. Flow shows as darker or lighter red.
+- **Calendar** with period, predicted, fertile and ovulation days, for the next four cycles. Flow shows as darker or lighter red.
+- **Doctor summary** to print or copy, and notes when cycles fall outside published ranges for that age.
 - **Symptoms and mood**, with insights such as "cramps are concentrated during your period".
-- **Optional body temperature.** Three raised days in a row confirm ovulation and sharpen the forecast.
+- **Optional body temperature.** Three raised days in a row confirm ovulation and sharpen the forecast. Fevers and gaps are ignored, and a positive LH test is used when temperatures are missing.
+- **Passcode** and **password-protected backups** (AES-GCM, PBKDF2).
 - **Backup and restore** to a file, one-step undo, dark mode, and full use without internet.
 
 There are no accounts, no server and no analytics. The only network traffic is loading the app itself.
@@ -58,6 +61,28 @@ That table assumes ovulation is detected correctly. Home thermometers are noisy,
 
 *Average error in days, sheet Blend_Range.* The blend is better overall, but slightly worse for people whose temperature readings are very messy.
 
+### December 2026 engine update
+
+The tables above are from the first version. `research/compare_engines.py` compares it with the current one on the same 1,665 real cycles:
+
+| | Before | Now |
+|---|---:|---:|
+| Average error, all cycles | 2.18 days | 2.18 days |
+| True date inside the range, irregular cycles (target 80%) | 65% | 76% |
+| True date inside the range, all cycles | 86% | 90% |
+| Range width, all cycles | ±3.5 days | ±4.2 days |
+| Error of the date on screen, 5 days late | 7.5 days | 1.8 days |
+
+With **simulated** temperatures, a fever before ovulation misplaced it by 3 days or more in 84% of detections before, and 0% now. With many missing readings the figure fell from 13% to 5%, because the app now says nothing more often (it finds 21% instead of 64%).
+
+The better coverage comes from wider ranges, and the average error did not change. The dataset covers ages 21 to 43, so the under-18 starting point comes from published studies and was not tested on teenagers' data.
+
+| Age | Starts from | Source |
+|---|---:|---|
+| Under 18 | 32 days | [PMC2644006](https://pmc.ncbi.nlm.nih.gov/articles/PMC2644006) |
+| 18 to 44 | 30.3 falling to 27.4 days | [Bull et al. 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6710244) |
+| 45 and over | 28 to 30 days | [Li et al. 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10226714/) |
+
 ## 3. How it works
 
 ```mermaid
@@ -71,9 +96,10 @@ flowchart LR
 ```
 
 1. **Cycles.** Period days are grouped into runs. Lengths outside 15 to 60 days, or far from the person's median, are left out because they usually mean a missed log.
-2. **Length model.** A recency-weighted average (half-life of 4 cycles) is pulled towards a population average of 29 days while there is little history.
-3. **Ovulation model.** Three days at least above the previous six, with the last one 0.2 °C higher, confirm ovulation. The person's own luteal length gives the next start.
-4. **Blend.** Each model is weighted by how wrong it has been for this person. The history is replayed from the logs every time, so an edit or undo can never leave stale numbers.
+2. **Length model.** A recency-weighted average (half-life of 4 cycles) is pulled towards the average for the person's age (29 days if unknown) while there is little history.
+3. **Ovulation model.** Three days at least above the previous six, with the last one 0.2 °C higher, confirm ovulation. Readings of 37.5 °C or more, gaps, and rises that vanish do not count. The person's own luteal length gives the next start.
+4. **Late periods.** Once the best guess passes, the forecast is recalculated given that the period has not started yet (`src/engine/late.ts`).
+5. **Blend.** Each model is weighted by how wrong it has been for this person. The history is replayed from the logs every time, so an edit or undo can never leave stale numbers.
 
 ## 4. Run it locally
 
@@ -106,7 +132,7 @@ scripts/         regenerates the golden fixtures
 
 ## 6. Testing
 
-265 tests cover the engine, logging rules, backup, insights and interface logic. The engine exists twice, in Python for research and TypeScript for the app. Golden tests run both on the same inputs, so they cannot drift apart. Every push to `main` runs lint, tests and build before the site is deployed.
+300 tests cover the engine, logging rules, backup, insights and interface logic. The engine exists twice, in Python for research and TypeScript for the app. Golden tests run both on the same inputs, so they cannot drift apart. Every push to `main` runs lint, tests and build before the site is deployed.
 
 To change the engine: edit `python/analyze.py` and `src/engine/analyze.ts` together, run `npm run golden`, then `npm test`.
 
@@ -118,7 +144,10 @@ To change the engine: edit `python/analyze.py` and `src/engine/analyze.ts` toget
 | One tap to start or end a period | `src/periodLogging.ts`, `src/ui/PeriodBar.tsx` |
 | Calendar and day marks | `src/ui/Calendar.tsx`, `src/ui/dayMarks.ts` |
 | Symptom insights | `src/insights.ts`, `src/ui/InsightsCard.tsx` |
-| Backup and restore | `src/backup.ts`, `src/ui/BackupPanel.tsx` |
+| Backup and restore | `src/backup.ts`, `src/crypto.ts`, `src/ui/BackupPanel.tsx` |
+| Age and usual cycle length | `src/profile.ts`, `src/ui/AboutYou.tsx` |
+| Doctor summary and notes | `src/report.ts`, `src/notes.ts` |
+| Passcode | `src/lock.ts`, `src/ui/LockScreen.tsx` |
 | Demo with sample data | `src/demo.ts` |
 
 ## 8. Design decisions
@@ -134,13 +163,15 @@ To change the engine: edit `python/analyze.py` and `src/engine/analyze.ts` toget
 
 | Bug | Cause | Fix |
 |---|---|---|
+| A late period kept showing a date that had passed | The forecast ignored that today was later | Forecast is conditioned on today (`late.ts`) |
+| A fever counted as ovulation | Any three raised readings were accepted | Illness, gap and reversal rules (`analyze.ts`) |
 | Every bar in the cycle chart had the same height | The bars had no fixed-height parent to measure against | Each bar sits in its own track (`HistoryCard.tsx`) |
 
 ## 10. Limits and next steps
 
 - Predictions are estimates. They are **not contraception and not medical advice**.
 - Clearing browser data deletes the log, which is why the app reminds you to back up.
-- LH test results are stored but do not affect the forecast yet.
+- The passcode hides the app but does not encrypt the log stored on the phone.
 
 ## 11. Interview cheat sheet
 
@@ -148,6 +179,6 @@ To change the engine: edit `python/analyze.py` and `src/engine/analyze.ts` toget
 
 **How do the Python and TypeScript engines stay the same?** Golden tests run both on the same inputs and compare the results.
 
-**How does a new user get a forecast?** A recency-weighted average is pulled towards 29 days until there is enough history.
+**How does a new user get a forecast?** A recency-weighted average is pulled towards the average for their age until there is enough history.
 
 **Why blend two models?** Trusting ovulation is best with clean temperatures and worst with noisy ones, so each model is weighted by its past errors.

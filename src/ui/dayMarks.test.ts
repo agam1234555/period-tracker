@@ -24,7 +24,7 @@ describe('dayAriaLabel', () => {
     expect(dayAriaLabel('Oct 7', { s: ['cramps'] })).toBe('Oct 7, 1 symptom')
     expect(dayAriaLabel('Oct 8', undefined, { expected: true })).toBe('Oct 8, period expected')
     expect(dayAriaLabel('Oct 9', undefined, { predicted: true })).toBe('Oct 9, predicted period')
-    expect(dayAriaLabel('Oct 10', undefined, { fertile: true, ovulation: true })).toBe('Oct 10, estimated fertile window, estimated ovulation')
+    expect(dayAriaLabel('Oct 10', undefined, { fertile: true, ovulation: true })).toBe('Oct 10, estimated fertile window, ovulation')
   })
   it('a logged period day is "period", not "expected"', () => {
     expect(dayAriaLabel('Oct 8', { p: 1 }, { expected: true, predicted: true })).toBe('Oct 8, period')

@@ -8,14 +8,20 @@ import type { Forecast } from '../engine/forecast'
 export interface View { y: number; m: number }
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December']
 
-interface Props { view: View; days: Days; f: Forecast | null; today: number; sel: number; expected?: number[]; onSel: (d: number) => void; onView: (v: View) => void }
+interface Props { view: View; days: Days; f: Forecast | null; today: number; sel: number; expected?: number[]; showFertile: boolean; onSel: (d: number) => void; onView: (v: View) => void }
 
-export function Calendar({ view, days, f, today, sel, expected, onSel, onView }: Props) {
+export function Calendar({ view, days, f, today, sel, expected, showFertile, onSel, onView }: Props) {
   const first = Date.UTC(view.y, view.m, 1) / 864e5
   const dim = new Date(Date.UTC(view.y, view.m + 1, 0)).getUTCDate()
   const lead = (new Date(first * 864e5).getUTCDay() + 6) % 7 // Monday first
   const cells: (number | null)[] = [...Array(lead).fill(null), ...Array.from({ length: dim }, (_, i) => first + i)]
   const step = (d: number) => { const t = new Date(Date.UTC(view.y, view.m + d, 1)); onView({ y: t.getUTCFullYear(), m: t.getUTCMonth() }) }
+
+  const live = f && f.late !== 'paused' ? f : null
+  const inRange = (n: number) => !!live && n >= live.rangeLo && n <= live.rangeHi && n >= today
+  const inLater = (n: number) => !!live && live.later.some((c) => n >= c.s && n < c.s + live.periodLen)
+  const isFertile = (n: number) => showFertile && !!f && ((n >= f.fertileFrom && n <= f.fertileTo) || (!!live && live.later.some((c) => n >= c.ov - 5 && n <= c.ov + 1)))
+  const isOv = (n: number) => showFertile && !!f && n === f.ovulation
 
   const touch = useRef<{ x: number; y: number } | null>(null)
 
@@ -24,9 +30,10 @@ export function Calendar({ view, days, f, today, sel, expected, onSel, onView }:
     const c = ['day']
     if (r?.p) { c.push('period'); const fl = dayMarks(r).flow; if (fl) c.push('fl' + fl) }
     else if (expected?.includes(n)) c.push('exp')
-    else if (f && n >= f.rangeLo && n <= f.rangeHi && n >= today) c.push('predicted')
-    else if (f && n >= f.fertileFrom && n <= f.fertileTo) c.push('fertile')
-    if (f && n === f.ovulation) c.push('ov')
+    else if (inRange(n)) c.push('predicted')
+    else if (inLater(n)) c.push('predicted', 'later')
+    else if (isFertile(n)) c.push('fertile')
+    if (isOv(n)) c.push('ov')
     if (n === today) c.push('today')
     if (n === sel) c.push('sel')
     return c.join(' ')
@@ -38,14 +45,14 @@ export function Calendar({ view, days, f, today, sel, expected, onSel, onView }:
     {
       today: n === today,
       expected: !!expected?.includes(n),
-      predicted: !!f && n >= f.rangeLo && n <= f.rangeHi && n >= today,
-      fertile: !!f && n >= f.fertileFrom && n <= f.fertileTo,
-      ovulation: !!f && n === f.ovulation,
+      predicted: inRange(n) || inLater(n),
+      fertile: isFertile(n),
+      ovulation: isOv(n),
     },
   )
 
   return (
-    <section className="card cal">
+    <section className="cal">
       <div className="nav">
         <button className="link" onClick={() => step(-1)} aria-label="Previous month">‹</button>
         <strong>{MONTHS[view.m]} {view.y}</strong>
@@ -81,15 +88,17 @@ export function Calendar({ view, days, f, today, sel, expected, onSel, onView }:
         <span className="lg-item"><i className="sw period" />Period</span>
         <span className="lg-item"><i className="sw exp" />Expected</span>
         <span className="lg-item"><i className="sw predicted" />Predicted</span>
-        <span className="lg-item"><i className="sw fertile" />Fertile</span>
-        <span className="lg-item"><i className="sw ov" />Ovulation</span>
+        {showFertile && <span className="lg-item"><i className="sw fertile" />Fertile</span>}
+        {showFertile && <span className="lg-item"><i className="sw ov" />Ovulation</span>}
       </div>
       <div className="lbl legend">
         <span className="lg-item"><i className="mk s" />Symptoms</span>
         <span className="lg-item"><i className="mk m" />Mood</span>
         <span className="lg-item"><i className="mk t" />Temperature</span>
       </div>
-      <div className="lbl">Darker red on a period day means heavier flow.</div>
+      {live && view.y * 12 + view.m > new Date(live.nextStart * 864e5).getUTCFullYear() * 12 + new Date(live.nextStart * 864e5).getUTCMonth() && (
+        <p className="lbl">Later months are rougher: starts can be {live.later[0].w} to {live.later[2].w} days either side.</p>
+      )}
     </section>
   )
 }

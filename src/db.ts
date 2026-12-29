@@ -2,6 +2,8 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { isDemo } from './demo'
 import type { DayRecord, Days } from './engine/analyze'
+import { cleanProfile, type Profile } from './profile'
+import type { LockRecord } from './lock'
 
 export interface DayRow extends DayRecord {
   date: string // 'YYYY-MM-DD' (primary key)
@@ -42,12 +44,29 @@ export async function saveDays(changes: { date: string; next: DayRecord }[]): Pr
 export const saveDay = (date: string, rec: DayRecord): Promise<void> => saveDays([{ date, next: rec }])
 
 /** Replace ALL stored days with `days`. One transaction: if anything fails, the old data is kept. */
-export async function replaceAllDays(days: Days): Promise<void> {
+export async function replaceAllDays(days: Days, profile?: Profile): Promise<void> {
   const rows: DayRow[] = Object.entries(days).map(([date, rec]) => ({ ...rec, date }))
-  await db.transaction('rw', db.days, async () => {
+  await db.transaction('rw', db.days, db.meta, async () => {
     await db.days.clear()
     await db.days.bulkPut(rows)
+    if (profile) await db.meta.put({ key: PROFILE_KEY, value: cleanProfile(profile) })
   })
+}
+
+const PROFILE_KEY = 'profile'
+export const loadProfile = async (): Promise<Profile> => cleanProfile((await db.meta.get(PROFILE_KEY))?.value)
+export const saveProfile = async (p: Profile): Promise<void> => { await db.meta.put({ key: PROFILE_KEY, value: cleanProfile(p) }) }
+
+const LOCK_KEY = 'lock'
+export const loadLock = async (): Promise<LockRecord | null> => ((await db.meta.get(LOCK_KEY))?.value as LockRecord | undefined) ?? null
+export async function saveLock(l: LockRecord | null): Promise<void> {
+  if (l) await db.meta.put({ key: LOCK_KEY, value: l })
+  else await db.meta.delete(LOCK_KEY)
+}
+
+/** Erase every log and setting on this device. */
+export async function eraseEverything(): Promise<void> {
+  await db.transaction('rw', db.days, db.meta, async () => { await db.days.clear(); await db.meta.clear() })
 }
 
 const LAST_BACKUP_KEY = 'lastBackupAt'

@@ -10,7 +10,7 @@ BASE = 19000  # realistic epoch-day offset
 EPOCH = datetime.date(1970, 1, 1)
 iso = lambda n: (EPOCH + datetime.timedelta(days=n)).isoformat()
 
-def make_case(name, starts, temps, today, plen=5):
+def make_case(name, starts, temps, today, plen=5, lh=(), prior=(29, 4)):
     s_abs = [BASE + s for s in starts]
     t_abs = {BASE + d: t for d, t in temps.items()}
     days = {}
@@ -19,12 +19,14 @@ def make_case(name, starts, temps, today, plen=5):
             days.setdefault(iso(d), {})['p'] = 1
     for d, t in t_abs.items():
         days.setdefault(iso(d), {})['t'] = t
-    A = analyze(s_abs, [plen] * len(s_abs), t_abs, BASE + today)
+    lh_abs = [BASE + d for d in lh]
+    for d in lh_abs: days.setdefault(iso(d), {})['lh'] = True
+    A = analyze(s_abs, [plen] * len(s_abs), t_abs, BASE + today, lh_abs, prior)
     exp = dict(st=A['st'], plen=A['plen'], sd=A['sd'], mu=A['mu'], n=A['n'], lut=A['lut'], lutKnown=A['lut_known'],
-               last=A.get('last'), curOv=A.get('curOv'),
+               last=A.get('last'), curOv=A.get('curOv'), ovSource=A.get('ov_source'),
                lenPred=A.get('len_pred'), lenHw=A.get('len_hw'), ovPred=A.get('ov_pred'),
                proj=A['proj'], cy=[dict(len=c['len'], ok=c['ok'], ov=c['ov'], lut=c['lut']) for c in A['cy']])
-    return dict(name=name, today=BASE + today, days=days, expected=exp)
+    return dict(name=name, today=BASE + today, prior=dict(mu=prior[0], sd=prior[1]), days=days, expected=exp)
 
 def bbt(start, rise, upto, rng=None, miss=0.0):
     """basal temp curve for one cycle: flat then +0.3 after `rise`, days start..upto"""
@@ -50,6 +52,18 @@ t_unknown = bbt(174, 13, 192)
 cases.append(make_case('ovulation confirmed, luteal NOT known (w=3)', S, t_unknown, 192))
 cases.append(make_case('luteal known, no temps this cycle', S, {k: v for k, v in t_known.items() if k < 174}, 180))
 
+# --- Rules added after the December 2026 review ---
+flat = {d: 36.4 for d in range(179, 185)}
+cases.append(make_case('gap in temperatures is not ovulation', S, {**flat, **{d: 36.75 for d in (194, 195, 196)}}, 196))
+cases.append(make_case('fever is not ovulation', S, {**flat, **{d: 38.5 for d in (185, 186, 187)}}, 187))
+cases.append(make_case('mild fever jump is not ovulation', S, {**flat, **{d: 37.35 for d in (185, 186, 187)}}, 187))
+cases.append(make_case('rise that vanishes is not ovulation', S, {**flat, **{d: 36.7 for d in (185, 186, 187)}, 188: 36.4, 189: 36.4}, 189))
+cases.append(make_case('positive LH test', S, {}, 190, lh=[187]))
+cases.append(make_case('temperature beats LH', S, t_known, 192, lh=[190]))
+cases.append(make_case('early LH ignored', S, {}, 190, lh=[176]))
+cases.append(make_case('teen prior, one cycle', [0, 39], {}, 50, prior=(32, 6.1)))
+cases.append(make_case('teen prior, long irregular cycles', [0, 39, 70, 114, 150], {}, 160, prior=(32, 6.1)))
+
 rng = random.Random(42)
 for i in range(60):
     n = rng.randint(1, 14); starts = [0]
@@ -64,7 +78,10 @@ for i in range(60):
                 end = (b - 1) if b else starts[-1] + rng.randint(5, 25)
                 temps.update(bbt(a, rng.randint(10, 20), end, rng, miss=0.1))
     today = starts[-1] + rng.randint(0, 30)
-    cases.append(make_case(f'fuzz {i}', starts, temps, today))
+    lh = [a + rng.randint(9, 20) for a in starts if rng.random() < 0.3]
+    lh = [d for d in lh if d <= today]
+    prior = rng.choice([(29, 4), (32, 6.1), (30.3, 5.1), (27.4, 4.0)])
+    cases.append(make_case(f'fuzz {i}', starts, temps, today, lh=lh, prior=prior))
 
 out = os.path.join(os.path.dirname(__file__), '..', 'src', 'engine', '__fixtures__', 'golden.json')
 with open(out, 'w') as f: json.dump(cases, f)

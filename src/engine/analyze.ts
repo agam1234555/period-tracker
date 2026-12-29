@@ -1,15 +1,13 @@
-// Prediction engine. Pure TypeScript port of analyze.js (validated in the Phase 1 backtest).
-// Python reference: python/analyze.py. Golden tests: analyze.test.ts (fixtures made by scripts/make_golden.py).
+// Prediction engine. Python reference: python/analyze.py. Golden tests: analyze.test.ts (fixtures from scripts/make_golden.py).
 // Keep behaviour identical to the Python version; change both, regenerate fixtures, rerun tests.
 //
 // Model:
 //  1. Period starts = first day of each run of logged period days (gaps <= 1 day merge).
-//  2. Cycle lengths outside 15-60 d, or beyond max(3*MAD, 6) from the median, are excluded (missed logs, illness).
-//  3. Recency-weighted mean/variance (half-life 4 cycles), shrunk toward a population prior (29 d, sd 4).
-//  4. Ovulation: from basal temperature (3 days above the prior 6, last >= +0.2 C) when logged;
-//     luteal length personalised from confirmed cycles, else 14 d.
-//  5. Window = +/-1.28 sd (~80%), widening for later cycles. Confirmed ovulation re-anchors the forecast;
-//     its window is w=2 once luteal is known, else w=3 (Phase 1 result).
+//  2. Cycle lengths outside 15-60 d, or beyond max(3*MAD, 10) from the median, are excluded (missed logs, illness).
+//  3. Recency-weighted mean/variance (half-life 4 cycles), pulled toward a starting point for the person's age (profile.ts).
+//  4. Ovulation: three raised basal temperatures after six low ones, else a positive LH test + 1 day.
+//     Readings with gaps, fevers, and rises that vanish do not count. Luteal length is personalised, else 13 d.
+//  5. Window = +/-1.28 sd (~80%), widening for later cycles.
 
 export interface DayRecord {
   p?: number | boolean // period day
@@ -18,7 +16,7 @@ export interface DayRecord {
   s?: string[] // symptom keys (see symptoms.ts); display / insights only
   m?: 1 | 2 | 3 | 4 | 5 // mood; display / insights only
   pe?: boolean // last day of a period the user explicitly ended (see periodLogging.ts); display / prompts only
-  lh?: boolean // positive LH test (display only for now; Stage 2: third predictor)
+  lh?: boolean // positive LH test: ovulation is taken as the next day when temperatures do not show it
   [key: string]: unknown
 }
 export type Days = Record<string, DayRecord>
@@ -37,6 +35,16 @@ export interface Projection {
   ov: number
   conf: boolean
 }
+/** Where a forecast starts before there is personal history: typical cycle length and its sd. */
+export interface Prior { mu: number; sd: number }
+export const DEFAULT_PRIOR: Prior = { mu: 29, sd: 4 }
+export type OvSource = 'temp' | 'lh'
+
+const ILL_TEMP = 37.5 // basal readings at or above this are illness, not cycle signal
+const MAX_RISE = 0.8 // a bigger jump than this is illness, not ovulation
+export const LUTEAL_DEFAULT = 13
+const LH_MIN_DAY = 5
+
 export interface Analysis {
   st: number[]
   cy: Cycle[]
@@ -49,6 +57,7 @@ export interface Analysis {
   lutKnown: boolean
   last?: number
   curOv?: number | null
+  ovSource?: OvSource | null
   /** Blend inputs, in days since `last`. Cycle-length path only: NOT changed by confirmed ovulation. */
   lenPred?: number
   lenHw?: number
@@ -101,22 +110,25 @@ export function tempsOf(days: Days): Record<number, number> {
   return out
 }
 
-export function analyze(days: Days, today: number): Analysis {
+/** Day numbers with a positive LH test. */
+export const lhOf = (days: Days): number[] => Object.keys(days).filter((k) => days[k].lh).map(dayNum)
+
+export function analyze(days: Days, today: number, prior: Prior = DEFAULT_PRIOR): Analysis {
   const { st, pl } = periodStarts(days)
-  return analyzeCore(st, pl, tempsOf(days), today)
+  return analyzeCore(st, pl, tempsOf(days), today, lhOf(days), prior)
 }
 
 /** Same result as analyze(), but takes pre-parsed data so replaying many history prefixes parses the logs only once. */
-export function analyzeCore(st: number[], pl: number[], temps: Record<number, number>, today: number): Analysis {
-  const A: Analysis = { st, cy: [], proj: [], plen: 5, sd: 4, mu: 29, n: 0, lut: 14, lutKnown: false }
+export function analyzeCore(st: number[], pl: number[], temps: Record<number, number>, today: number, lh: number[] = [], prior: Prior = DEFAULT_PRIOR): Analysis {
+  const A: Analysis = { st, cy: [], proj: [], plen: 5, sd: prior.sd, mu: prior.mu, n: 0, lut: LUTEAL_DEFAULT, lutKnown: false }
   if (!st.length) return A
 
   const cy = A.cy
   for (let i = 1; i < st.length; i++) cy.push({ s: st[i - 1], e: st[i], len: st[i] - st[i - 1], ov: null, lut: null })
   const raw = cy.map((c) => c.len).filter((x) => x >= 15 && x <= 60)
-  const md = raw.length ? med(raw) : 29
+  const md = raw.length ? med(raw) : prior.mu
   const mad = raw.length ? 1.4826 * med(raw.map((x) => Math.abs(x - md))) : 0
-  const tol = Math.max(3 * mad, 6)
+  const tol = Math.max(3 * mad, 10)
   cy.forEach((c) => {
     c.ok = c.len >= 15 && c.len <= 60 && Math.abs(c.len - md) <= tol
   })
@@ -129,24 +141,36 @@ export function analyzeCore(st: number[], pl: number[], temps: Record<number, nu
   const V = W ? u.reduce((a, c, i) => a + ws[i] * (c.len - mean) ** 2, 0) / W : 0
   const ne = W ? (W * W) / W2 : 0
   const K = 3
-  A.mu = (ne * mean + K * 29) / (ne + K)
-  A.sd = Math.max(1.5, Math.sqrt((ne * V + K * 16) / (ne + K)))
+  A.mu = (ne * mean + K * prior.mu) / (ne + K)
+  const KV = 1.5 // weaker pull than K, so irregular cycles are recognised sooner
+  A.sd = Math.max(1.5, Math.sqrt((ne * V + KV * prior.sd * prior.sd) / (Math.max(ne - 1, 0) + KV)))
   A.n = u.length
 
-  const ovOf = (s: number, e: number): number | null => {
+  // Three raised readings after six low ones. Gaps, fevers and rises that vanish do not count.
+  const tempOv = (s: number, e: number): number | null => {
     const l: [number, number][] = []
     for (let n = s; n < e; n++) {
       const t = temps[n]
-      if (t !== undefined) l.push([n, t])
+      if (t !== undefined && t < ILL_TEMP) l.push([n, t])
     }
     for (let j = 6; j + 2 < l.length; j++) {
+      if (l[j - 1][0] - l[j - 6][0] > 9 || l[j][0] - l[j - 1][0] > 2 || l[j + 2][0] - l[j][0] > 4) continue
       const b = Math.max(...l.slice(j - 6, j).map((x) => x[1]))
-      if (l[j][1] > b && l[j + 1][1] > b && l[j + 2][1] >= b + 0.2) return l[j][0] - 1
+      const hi = [l[j][1], l[j + 1][1], l[j + 2][1]]
+      if (!(hi[0] > b && hi[1] > b && hi[2] >= b + 0.2) || Math.max(...hi) > b + MAX_RISE) continue
+      if (j + 4 < l.length && l[j + 3][1] <= b && l[j + 4][1] <= b) continue
+      return l[j][0] - 1
     }
     return null
   }
+  const ovOf = (s: number, e: number): { ov: number | null; src: OvSource | null } => {
+    const o = tempOv(s, e)
+    if (o !== null) return { ov: o, src: 'temp' }
+    const pos = lh.filter((n) => n >= s + LH_MIN_DAY && n < e)
+    return pos.length ? { ov: Math.max(...pos) + 1, src: 'lh' } : { ov: null, src: null }
+  }
   cy.forEach((c) => {
-    c.ov = ovOf(c.s, c.e)
+    c.ov = ovOf(c.s, c.e).ov
     c.lut = c.ov != null ? c.e - c.ov : null
   })
   const ll = cy
@@ -160,9 +184,11 @@ export function analyzeCore(st: number[], pl: number[], temps: Record<number, nu
 
   A.last = st[st.length - 1]
   A.plen = Math.round(avg(pl.slice(-6)))
-  A.curOv = ovOf(A.last, today + 1)
+  const cur = ovOf(A.last, today + 1)
+  A.curOv = cur.ov
+  A.ovSource = cur.src
   A.lenPred = Math.round(A.mu)
-  A.lenHw = Math.max(1, Math.round(1.28 * A.sd))
+  A.lenHw = Math.max(1, Math.round(1.28 * A.sd * Math.sqrt(1 + 1 / (ne + K))))
   A.ovPred = A.curOv != null ? A.curOv + A.lut - A.last : null
   for (let k = 1; k <= 3; k++) {
     let s: number

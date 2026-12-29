@@ -55,6 +55,33 @@ export function startPeriod(days: Days, day: number): Change[] {
   return same(cur, next) ? [] : [{ date, next }]
 }
 
+/** Days since the period before `day` began, when that is too soon to be a new cycle and `day` is not part of that period. */
+export function tooSoonAfter(days: Days, day: number): number | null {
+  const { st, pl } = periodStarts(days)
+  for (let i = st.length - 1; i >= 0; i--) {
+    if (st[i] > day) continue
+    const gap = day - st[i]
+    return gap < 15 && day > st[i] + pl[i] + 1 ? gap : null
+  }
+  return null
+}
+
+/**
+ * Log a start on `day`. If a usual period from then would already be over, its days are filled in and closed, so a
+ * period added late is not stored as one day long. It never runs into a later logged period.
+ */
+export function logStart(days: Days, day: number, today: number): Change[] {
+  const len = expectedPeriodLength(days, false)
+  const { st } = periodStarts(days)
+  const nextStart = st.find((s) => s > day)
+  const inRun = periodStarts(applyChanges(days, startPeriod(days, day))).st.length === st.length
+  if (inRun || day + len - 1 >= today || (nextStart !== undefined && nextStart <= day + len + 1)) return startPeriod(days, day)
+  return Array.from({ length: len }, (_, i) => {
+    const date = isoDay(day + i)
+    return { date, next: { ...(days[date] ?? {}), p: 1, ...(i === len - 1 ? { pe: true } : {}) } as DayRecord }
+  })
+}
+
 export type EndResult = { ok: true; changes: Change[] } | { ok: false; error: string }
 
 /**

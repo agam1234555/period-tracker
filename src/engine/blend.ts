@@ -22,7 +22,7 @@ export interface BlendConfig {
 
 export const DEFAULT_CONFIG: BlendConfig = {
   window: 6, minComparisons: 3, eps: 0.25, exponent: 1,
-  hwWindow: 8, hwShrinkK: 3, hwFloor: 1, hwQuantile: 0.8, maxKept: 24,
+  hwWindow: 12, hwShrinkK: 3, hwFloor: 1, hwQuantile: 0.8, maxKept: 24,
 };
 
 /** Per-user record of absolute errors, oldest first. Treat as immutable. */
@@ -65,12 +65,13 @@ export function blend(lenPred: number, ovPred: number | null, t: Track, c: Blend
   return { pred: w * ovPred + (1 - w) * lenPred, weightOv: w };
 }
 
-/** Range half-width around the shown prediction: native width, pulled toward this user's own recent errors. */
+/** With few past errors a plain 80% quantile is too low, so the (k+1)/k small-sample correction is applied.
+ *  Range half-width around the shown prediction: native width, pulled toward this user's own recent errors. */
 export function halfWidth(nativeHw: number, t: Track, c: BlendConfig = DEFAULT_CONFIG): number {
   const recent = last(t.shownErrors, c.hwWindow);
   if (recent.length === 0) return nativeHw;
   const k = recent.length;
-  return Math.max(c.hwFloor, (c.hwShrinkK * nativeHw + k * quantile(recent, c.hwQuantile)) / (c.hwShrinkK + k));
+  return Math.max(c.hwFloor, (c.hwShrinkK * nativeHw + k * quantile(recent, Math.min(1, (c.hwQuantile * (k + 1)) / k))) / (c.hwShrinkK + k));
 }
 
 /** Call once a cycle has ended and the true length is known. Returns a new Track. */

@@ -11,11 +11,12 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
+      workbox: { globPatterns: ['**/*.{js,css,html,woff2}'] }, // the font must work offline too
       manifest: {
         name: 'Cycle',
         short_name: 'Cycle',
         description: 'Private period and fertility tracker. Data stays on your device.',
-        theme_color: '#c2415d',
+        theme_color: '#a8123e',
         background_color: '#ffffff',
         display: 'standalone',
         start_url: '.',

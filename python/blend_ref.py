@@ -1,9 +1,9 @@
 """Python reference for blend.ts. Source of truth for the golden fixtures (blend_fixtures.json).
 Mirrors patch5/patch6 logic. All units are days since the last period start (the caller converts dates)."""
-import json, math, random
+import json, math, os, random
 
 CFG = dict(window=6, min_comparisons=3, eps=0.25, exponent=1,
-           hw_window=8, hw_shrink_k=3, hw_floor=1.0, hw_quantile=0.8, max_kept=24)
+           hw_window=12, hw_shrink_k=3, hw_floor=1.0, hw_quantile=0.8, max_kept=24)
 
 def mean(a): return sum(a) / len(a)
 
@@ -28,7 +28,7 @@ def half_width(nat, shown_err, c=CFG):
     recent = shown_err[-c['hw_window']:]
     if not recent: return nat
     k = len(recent)
-    return max(c['hw_floor'], (c['hw_shrink_k'] * nat + k * quantile(recent, c['hw_quantile'])) / (c['hw_shrink_k'] + k))
+    return max(c['hw_floor'], (c['hw_shrink_k'] * nat + k * quantile(recent, min(1, c['hw_quantile'] * (k + 1) / k))) / (c['hw_shrink_k'] + k))
 
 def record(track, actual, len_pred, ov_pred, shown, c=CFG):
     t = {k: list(v) for k, v in track.items()}
@@ -60,5 +60,5 @@ if __name__ == '__main__':
                               expected=dict(pred=pred, weightOv=w, halfWidth=hw)))
             track = record(track, actual, len_pred, ov_pred, pred)
         users.append(steps)
-    json.dump(dict(config=CFG, users=users), open('blend_fixtures.json', 'w'))
+    json.dump(dict(config=CFG, users=users), open(os.path.join(os.path.dirname(__file__), '..', 'src', 'engine', '__fixtures__', 'blend_fixtures.json'), 'w'))
     print('wrote', len(users), 'users,', sum(map(len, users)), 'steps')

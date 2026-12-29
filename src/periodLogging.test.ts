@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyChanges, endPeriod, expectedPeriodLength, MAX_ONGOING_DAYS, MAX_PERIOD_DAYS, periodInProgress, startPeriod } from './periodLogging'
+import { applyChanges, endPeriod, expectedPeriodLength, logStart, MAX_ONGOING_DAYS, MAX_PERIOD_DAYS, periodInProgress, startPeriod, tooSoonAfter } from './periodLogging'
 import { dayNum, isoDay, periodStarts, type Days } from './engine/analyze'
 import { forecast } from './engine/forecast'
 
@@ -143,5 +143,23 @@ describe('forecast is unaffected by how a period is logged', () => {
     const pick = (f: ReturnType<typeof forecast>) => f && { start: f.start, hw: f.halfWidth, next: f.nextStart, lo: f.rangeLo, hi: f.rangeHi, conf: f.confidence }
     expect(pick(forecast(filled, today))).toEqual(pick(forecast(daily, today)))
     expect(pick(forecast(startOnly, today))).toEqual(pick(forecast(daily, today)))
+  })
+})
+
+describe('logging a period that is already over, and bleeding too soon', () => {
+  const T = dayNum('2026-12-29')
+  const at = (n: number) => isoDay(T - n)
+  const base = applyChanges({}, [30, 29, 28, 27].map((n, i) => ({ date: at(n), next: { p: 1, ...(i === 3 ? { pe: true } : {}) } })))
+  it('fills in the usual length when the start is well in the past', () => {
+    const c = logStart(base, T - 58, T)
+    expect(c.map((x) => x.date)).toEqual([at(58), at(57), at(56), at(55)])
+    expect(c[3].next.pe).toBe(true)
+  })
+  it('logs one open day when the period may still be going', () => expect(logStart(base, T - 1, T)).toEqual([{ date: at(1), next: { p: 1 } }]))
+  it('never runs into a later period', () => expect(logStart(base, T - 34, T)).toHaveLength(1))
+  it('flags bleeding within 15 days of the last start, but not the period itself', () => {
+    expect(tooSoonAfter(base, T - 18)).toBe(12)
+    expect(tooSoonAfter(base, T - 28)).toBeNull()
+    expect(tooSoonAfter(base, T)).toBeNull()
   })
 })

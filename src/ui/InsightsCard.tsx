@@ -3,6 +3,7 @@ import { MIN_TRACKED_CYCLES, PHASE_TEXT, symptomDetail, type Insights } from '..
 export function InsightsCard({ insights: i }: { insights: Insights }) {
   return (
     <section className="card">
+      <h2>Patterns</h2>
       {!i.ready ? (
         <p>
           Patterns appear once you’ve logged symptoms or mood in at least {MIN_TRACKED_CYCLES} completed cycles.

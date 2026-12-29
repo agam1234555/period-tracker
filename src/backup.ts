@@ -1,16 +1,17 @@
 // Backup / restore: pure logic (no DOM, no storage) so it can be tested in node.
 // File format v2: { app: 'cycle', version: 2, exportedAt: ISO string, days: { 'YYYY-MM-DD': { p?, t?, f?, lh?, s?, m?, pe? } } }
-// v1 (no s / m) files are still accepted.
+// v3 adds an optional `profile`. v1 (no s / m) and v2 files are still accepted.
 import { dayNum, isoDay, type DayRecord, type Days } from './engine/analyze'
+import { cleanProfile, type Profile } from './profile'
 import { canonicalSymptoms, isMood, isSymptomKey } from './symptoms'
 
-export const BACKUP_VERSION = 2
+export const BACKUP_VERSION = 3
 export const MAX_DAYS = 20000 // ~55 years; guards against absurd files
 
-export function exportBackup(days: Days, now: Date = new Date()): string {
+export function exportBackup(days: Days, now: Date = new Date(), profile: Profile = {}): string {
   const sorted: Days = {}
   for (const k of Object.keys(days).sort()) sorted[k] = days[k]
-  return JSON.stringify({ app: 'cycle', version: BACKUP_VERSION, exportedAt: now.toISOString(), days: sorted }, null, 2)
+  return JSON.stringify({ app: 'cycle', version: BACKUP_VERSION, exportedAt: now.toISOString(), profile: cleanProfile(profile), days: sorted }, null, 2)
 }
 
 /** cycle-backup-YYYY-MM-DD.json, using the LOCAL date. */
@@ -20,7 +21,7 @@ export function backupFilename(now: Date = new Date()): string {
 }
 
 export interface BackupSummary { count: number; first: string; last: string }
-export type BackupResult = { ok: true; days: Days; summary: BackupSummary } | { ok: false; error: string }
+export type BackupResult = { ok: true; days: Days; profile?: Profile; summary: BackupSummary } | { ok: false; error: string }
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isRealDate = (k: string) => /^\d{4}-\d{2}-\d{2}$/.test(k) && isoDay(dayNum(k)) === k // rejects 2026-02-30
@@ -83,5 +84,5 @@ export function validateBackup(text: string): BackupResult {
   const kept = Object.keys(days).sort()
   // Replacing real data with nothing is almost certainly a mistake (wrong file), so refuse.
   if (!kept.length) return { ok: false, error: 'This backup contains no logged days.' }
-  return { ok: true, days, summary: { count: kept.length, first: kept[0], last: kept[kept.length - 1] } }
+  return { ok: true, days, ...(isPlainObject(raw.profile) ? { profile: cleanProfile(raw.profile) } : {}), summary: { count: kept.length, first: kept[0], last: kept[kept.length - 1] } }
 }

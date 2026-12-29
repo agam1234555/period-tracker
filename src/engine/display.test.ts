@@ -30,8 +30,16 @@ describe('display fields', () => {
     expect(f.fertileFrom).toBeLessThan(f.ovulation)
     expect(f.fertileTo).toBeGreaterThan(f.ovulation)
   })
-  it('daysUntil goes negative when late', () => {
-    expect(forecast(days, last + 40)!.daysUntil).toBeLessThan(0)
+  it('when late, the forecast moves on instead of showing a date that has gone', () => {
+    const late = forecast(days, last + 40)!
+    expect(late.lateBy).toBe(12)
+    expect(late.daysUntil).toBeGreaterThanOrEqual(0)
+    expect(late.rangeLo).toBe(last + 40)
+    expect(late.rangeHi).toBeGreaterThanOrEqual(late.nextStart)
+  })
+  it('later cycles follow the shown prediction and their windows widen', () => {
+    f.later.forEach((x, i) => expect(Math.abs(x.s - f.nextStart - 28 * (i + 1))).toBeLessThanOrEqual(1))
+    expect(f.later[2].w).toBeGreaterThanOrEqual(f.later[0].w)
   })
   it('confidence is Learning with <2 cycles, High for steady cycles', () => {
     expect(forecast(regular(1), last)!.confidence).toBe('Learning')

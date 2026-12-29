@@ -17,7 +17,7 @@ export function SymptomPicker({ symptoms, mood, disabled, onSymptoms, onMood }: 
       {SYMPTOM_GROUPS.map((g) => (
         <div key={g} className="group" role="group" aria-label={g}>
           {SYMPTOMS.filter((s) => s.group === g).map((s) => (
-            <Chip key={s.key} on={has.has(s.key)} emoji={s.emoji} disabled={disabled} onClick={() => onSymptoms(toggleSymptom(symptoms, s.key))}>{s.label}</Chip>
+            <Chip key={s.key} on={has.has(s.key)} disabled={disabled} onClick={() => onSymptoms(toggleSymptom(symptoms, s.key))}>{s.label}</Chip>
           ))}
         </div>
       ))}

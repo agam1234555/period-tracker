@@ -34,7 +34,7 @@ describe('export / import round trip', () => {
     const j = JSON.parse(exportBackup({ '2026-02-01': { p: 1 }, '2026-01-01': { p: 1 } }, new Date('2026-10-03T00:00:00Z')))
     expect(Object.keys(j.days)).toEqual(['2026-01-01', '2026-02-01'])
     expect(j.exportedAt).toBe('2026-10-03T00:00:00.000Z')
-    expect(j.version).toBe(2)
+    expect(j.version).toBe(3)
   })
   it('filename uses the local date, zero-padded', () => {
     expect(backupFilename(new Date(2026, 0, 5))).toBe('cycle-backup-2026-01-05.json')
@@ -47,7 +47,7 @@ describe('rejects bad files (nothing is returned for writing)', () => {
     expect(err('[]')).toMatch(/not made by Cycle/)
     expect(err(JSON.stringify({ app: 'other', version: 1, days: {} }))).toMatch(/not made by Cycle/)
     expect(err(JSON.stringify({ app: 'cycle', days: {} }))).toMatch(/no version/)
-    expect(err(JSON.stringify({ app: 'cycle', version: 3, days: sample }))).toMatch(/newer version/)
+    expect(err(JSON.stringify({ app: 'cycle', version: 4, days: sample }))).toMatch(/newer version/)
     expect(err(JSON.stringify({ app: 'cycle', version: 0, days: sample }))).toMatch(/Unsupported/)
     expect(err(JSON.stringify({ app: 'cycle', version: 1 }))).toMatch(/no day data/)
   })

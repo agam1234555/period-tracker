@@ -10,7 +10,7 @@ function rowText(r: CycleRow): { title: string; sub: string } {
   if (r.tag?.kind === 'longer') sub.push(`${r.tag.days} days longer than your usual`)
   if (r.tag?.kind === 'shorter') sub.push(`${r.tag.days} days shorter than your usual`)
   if (r.tag?.kind === 'gap') sub.push(`not counted (usually means missed logging)`)
-  return { title: `${fmt(r.start)} – ${fmt((r.end as number) - 1)}`, sub: sub.join(' · ') }
+  return { title: `${fmt(r.start)} – ${fmt((r.end as number) - 1)}`, sub: sub.join(', ') }
 }
 
 export function HistoryCard({ history: h }: { history: History }) {
@@ -22,7 +22,7 @@ export function HistoryCard({ history: h }: { history: History }) {
   const shown = all ? h.rows : h.rows.slice(0, SHOW)
   return (
     <section className="card hist">
-      <div className="lbl">Your cycles</div>
+      <h2>Your cycles</h2>
       {h.counted === 0 ? (
         <p>Your first completed cycle will appear after your next period starts.</p>
       ) : (

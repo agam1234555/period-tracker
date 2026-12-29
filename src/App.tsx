@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { loadDays, saveDays } from './db'
+import { loadDays, loadLock, loadProfile, saveDays, saveProfile } from './db'
 import { isDemo } from './demo'
 import { isoDay, todayDayNum, type DayRecord, type Days } from './engine/analyze'
 import { forecast } from './engine/forecast'
 import { computeInsights } from './insights'
 import { computeHistory } from './history'
+import { RELOCK_MS } from './lock'
+import { cycleNotes } from './notes'
+import { ageOf, fertileShown, limitsFor, priorFor, type Profile } from './profile'
+import { buildReport } from './report'
 import { periodInProgress, type Change } from './periodLogging'
 import { ForecastCard } from './ui/ForecastCard'
 import { PeriodBar } from './ui/PeriodBar'
@@ -15,6 +19,10 @@ import { InsightsCard } from './ui/InsightsCard'
 import { HistoryCard } from './ui/HistoryCard'
 import { BackupPanel } from './ui/BackupPanel'
 import { SetupCard } from './ui/SetupCard'
+import { LockScreen } from './ui/LockScreen'
+import { NotesCard } from './ui/NotesCard'
+import { Report } from './ui/Report'
+import { LockCard, ProfileCard } from './ui/Settings'
 import { Sheet } from './ui/Sheet'
 import { TabBar } from './ui/TabBar'
 import { TABS, type Tab } from './ui/tabs'
@@ -22,9 +30,31 @@ import { subscribeDateRollover } from './ui/today'
 
 const DEMO = isDemo()
 const NO_DAYS: Days = {} // stable reference while the first query loads
+const NO_PROFILE: Profile = {}
+const fullDate = (n: number) => new Date(n * 864e5).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
 const longDate = (n: number) => new Date(n * 864e5).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
 
+/** Asks for the passcode, if one is set, on opening and after a minute in the background. */
 export default function App() {
+  const lock = useLiveQuery(loadLock, [])
+  const [open, setOpen] = useState(false)
+  const [hadLock, setHadLock] = useState<boolean | null>(null)
+  if (lock !== undefined && hadLock === null) setHadLock(lock !== null) // a passcode set just now must not lock its owner out
+  useEffect(() => {
+    let left = 0
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') left = Date.now()
+      else if (left && Date.now() - left >= RELOCK_MS) { setOpen(false); setHadLock(true) }
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+  if (lock === undefined) return null
+  if (lock && hadLock && !open) return <LockScreen lock={lock} onOpen={() => setOpen(true)} />
+  return <Main />
+}
+
+function Main() {
   const [today, setToday] = useState(() => todayDayNum())
 
   useEffect(() => {
@@ -34,9 +64,15 @@ export default function App() {
   // `undefined` while the first read is in flight, so existing users never see the setup card flash up.
   const loaded = useLiveQuery(loadDays, [])
   const days: Days = loaded ?? NO_DAYS
-  const f = useMemo(() => forecast(days, today), [days, today])
+  const profile = useLiveQuery(loadProfile, []) ?? NO_PROFILE
+  const year = new Date(today * 864e5).getUTCFullYear()
+  const age = ageOf(profile, year)
+  const showFertile = fertileShown(profile, year)
+  const f = useMemo(() => forecast(days, today, priorFor(profile, year)), [days, today, profile, year])
   const insights = useMemo(() => computeInsights(days), [days])
   const history = useMemo(() => computeHistory(days, today), [days, today])
+  const notes = useMemo(() => cycleNotes(history, limitsFor(age)), [history, age])
+  const [report, setReport] = useState(false)
   const ongoing = useMemo(() => periodInProgress(days, today), [days, today])
 
   const t = new Date(today * 864e5)
@@ -59,7 +95,15 @@ export default function App() {
     setLast(null)
   }
   const closeSheet = useCallback(() => setSheet(false), [])
-  const selectTab = (next: Tab) => { setTab(next); setSheet(false); window.scrollTo?.(0, 0) }
+  const selectTab = (next: Tab) => { setTab(next); setSheet(false); setReport(false); window.scrollTo?.(0, 0) }
+  /** Open the calendar on the day the unlogged period was expected. */
+  const findMissed = () => {
+    if (!f) return
+    const d = today - f.lateBy, at = new Date(d * 864e5)
+    setSel(d)
+    setView({ y: at.getUTCFullYear(), m: at.getUTCMonth() })
+    selectTab('calendar')
+  }
   const onDayChange = (date: string, next: DayRecord) => apply([{ date, next }])
 
   return (
@@ -70,7 +114,8 @@ export default function App() {
           <a href={import.meta.env.BASE_URL}>Use the real app</a>
         </aside>
       )}
-      <main id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+      <main>
+        <div id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         <header className="title">
           <h1>{TABS.find((x) => x.id === tab)!.label}</h1>
           {last && <button className="link" onClick={undo}>Undo</button>}
@@ -79,8 +124,8 @@ export default function App() {
         {tab === 'today' && (
           <>
             {loaded !== undefined && Object.keys(days).length === 0 && !setupSkipped
-              ? <SetupCard today={today} onApply={apply} onSkip={() => setSetupSkipped(true)} />
-              : <ForecastCard f={f} />}
+              ? <SetupCard today={today} profile={profile} onProfile={saveProfile} onApply={apply} onSkip={() => setSetupSkipped(true)} />
+              : <ForecastCard f={f} days={days} today={today} ongoing={ongoing} showFertile={showFertile} onMissed={findMissed} />}
             <PeriodBar days={days} today={today} sel={today} ongoing={ongoing} onApply={apply} />
             <DayEditor day={today} today={today} log={days[isoDay(today)]} onChange={onDayChange} />
           </>
@@ -88,29 +133,41 @@ export default function App() {
 
         {tab === 'calendar' && (
           <>
-            <Calendar view={view} days={days} f={f} today={today} sel={sel} expected={ongoing?.expectedDays} onSel={(d) => { setSel(d); setSheet(true) }} onView={setView} />
+            <Calendar view={view} days={days} f={f} today={today} sel={sel} expected={ongoing?.expectedDays} showFertile={showFertile} onSel={(d) => { setSel(d); setSheet(true) }} onView={setView} />
             <PeriodBar days={days} today={today} sel={sel} ongoing={ongoing} onApply={apply} />
           </>
         )}
 
-        {tab === 'insights' && (
+        {tab === 'insights' && report && <Report r={buildReport(history, insights, notes, age, today, fullDate)} onClose={() => setReport(false)} />}
+        {tab === 'insights' && !report && (
           <>
+            <NotesCard notes={notes} />
             <HistoryCard history={history} />
             <InsightsCard insights={insights} />
+            {history.rows.length > 0 && <button className="secondary" onClick={() => { setReport(true); window.scrollTo?.(0, 0) }}>Make a summary for a doctor</button>}
           </>
         )}
 
         {tab === 'more' && (
           <>
+            <ProfileCard profile={profile} year={year} onChange={saveProfile} />
+            <LockCard />
             <BackupPanel onRestored={() => setLast(null)} />
+            {!matchMedia('(display-mode: standalone)').matches && (
+              <section className="card">
+                <h2>Keep it on your phone</h2>
+                <p>On iPhone, open the Share menu in Safari and choose Add to Home Screen. On Android, choose Install app in the browser menu. Browsers can clear data from sites that are not installed.</p>
+              </section>
+            )}
             <section className="card">
-              <div className="lbl">About</div>
+              <h2>About</h2>
               <p>Everything you log stays on this device. There are no accounts and nothing is sent anywhere.</p>
               {!DEMO && <p><a href="?demo">Look around with sample data</a> (kept separate from yours)</p>}
               <small>Predictions are estimates, not medical advice or contraception.</small>
             </section>
           </>
         )}
+        </div>
       </main>
 
       <Sheet open={sheet && tab === 'calendar'} title={longDate(sel)} onClose={closeSheet}>

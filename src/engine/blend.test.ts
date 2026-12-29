@@ -71,7 +71,7 @@ describe('halfWidth', () => {
     expect(halfWidth(4, T([], [], [6, 6, 6]))).toBeGreaterThan(halfWidth(4, T([], [], [1, 1, 1])));
   });
   it('only the last `hwWindow` errors count', () => {
-    const small = [1, 1, 1, 1, 1, 1, 1, 1];
+    const small = Array<number>(DEFAULT_CONFIG.hwWindow).fill(1);
     expect(halfWidth(4, T([], [], [9, 9, 9, 9, 9, ...small]))).toBeCloseTo(halfWidth(4, T([], [], small)), 12);
   });
 });
@@ -109,7 +109,7 @@ describe('parity with the Python reference (blend_ref.py)', () => {
   };
   it('uses the same configuration', () => {
     expect(fx.config).toEqual({
-      window: 6, min_comparisons: 3, eps: 0.25, exponent: 1, hw_window: 8, hw_shrink_k: 3, hw_floor: 1, hw_quantile: 0.8, max_kept: 24,
+      window: 6, min_comparisons: 3, eps: 0.25, exponent: 1, hw_window: 12, hw_shrink_k: 3, hw_floor: 1, hw_quantile: 0.8, max_kept: 24,
     });
   });
   it('reproduces every step of every simulated user', () => {

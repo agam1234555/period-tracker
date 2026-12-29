@@ -19,7 +19,7 @@ export function dayAriaLabel(dateLabel: string, r: DayRecord | undefined, ctx: D
   else if (ctx.expected) parts.push('period expected')
   else if (ctx.predicted) parts.push('predicted period')
   else if (ctx.fertile) parts.push('estimated fertile window')
-  if (ctx.ovulation) parts.push('estimated ovulation')
+  if (ctx.ovulation) parts.push('ovulation')
   if (m.symptoms) parts.push(`${m.symptoms} symptom${m.symptoms === 1 ? '' : 's'}`)
   if (m.mood) parts.push('mood logged')
   if (m.temp) parts.push('temperature logged')
