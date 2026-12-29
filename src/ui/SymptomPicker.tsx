@@ -1,5 +1,7 @@
-import { MOODS, SYMPTOMS, SYMPTOM_GROUPS, toggleSymptom, type Mood } from '../symptoms'
+import { MOODS, SYMPTOMS, toggleSymptom, type Mood } from '../symptoms'
 import { Chip } from './Chip'
+import { tap } from './haptics'
+import { MoodFace } from './MoodFace'
 
 interface Props {
   symptoms: readonly string[] | undefined
@@ -13,19 +15,17 @@ export function SymptomPicker({ symptoms, mood, disabled, onSymptoms, onMood }: 
   const has = new Set(symptoms)
   return (
     <div className="picker">
-      <div className="lbl">Symptoms</div>
-      {SYMPTOM_GROUPS.map((g) => (
-        <div key={g} className="group" role="group" aria-label={g}>
-          {SYMPTOMS.filter((s) => s.group === g).map((s) => (
-            <Chip key={s.key} on={has.has(s.key)} disabled={disabled} onClick={() => onSymptoms(toggleSymptom(symptoms, s.key))}>{s.label}</Chip>
-          ))}
-        </div>
-      ))}
-      <div className="lbl">Mood</div>
-      <div className="group" role="radiogroup" aria-label="Mood">
+      <h2 className="sub" id="mood-h">Mood</h2>
+      <div className="moods" role="group" aria-labelledby="mood-h">
         {MOODS.map((m) => (
-          <Chip key={m.value} role="radio" on={mood === m.value} emoji={m.emoji} disabled={disabled} onClick={() => onMood(mood === m.value ? undefined : m.value)}>{m.label}</Chip>
+          <button key={m.value} type="button" className="mood" aria-pressed={mood === m.value} disabled={disabled} onClick={() => { tap(); onMood(mood === m.value ? undefined : m.value) }}>
+            <MoodFace value={m.value} /><span>{m.label}</span>
+          </button>
         ))}
+      </div>
+      <h2 className="sub" id="sym-h">Symptoms</h2>
+      <div className="group" role="group" aria-labelledby="sym-h">
+        {SYMPTOMS.map((s) => <Chip key={s.key} on={has.has(s.key)} disabled={disabled} onClick={() => onSymptoms(toggleSymptom(symptoms, s.key))}>{s.label}</Chip>)}
       </div>
     </div>
   )

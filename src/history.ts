@@ -6,7 +6,6 @@ export const MIN_CYCLE = 15 // same bounds the engine uses for a plausible cycle
 export const MAX_CYCLE = 60
 export const TAG_MIN_CYCLES = 3   // no "longer/shorter than usual" tags until this many counted cycles
 export const TAG_MIN_DIFF = 5     // days away from your average before a cycle is called longer/shorter
-export const CHART_MAX_BARS = 12
 
 export interface CycleRow {
   start: number
@@ -62,12 +61,3 @@ export function computeHistory(days: Days, today: number): History {
     avgPeriod: completed.length ? mean(completed.map((r) => r.periodLen)) : null,
   }
 }
-
-/** Bars for the chart: counted cycles only, oldest to newest, at most the latest `max`. */
-export function chartBars(h: History, max = CHART_MAX_BARS): { values: number[]; top: number } {
-  const values = h.rows.filter((r) => r.counted).map((r) => r.length as number).reverse().slice(-max)
-  return { values, top: values.length ? Math.max(...values) : 0 }
-}
-
-/** Bar height as a percentage of the chart. Starts at zero so bar heights are honest ratios. */
-export const barPct = (value: number, top: number): number => (top > 0 ? Math.round((value / top) * 100) : 0)

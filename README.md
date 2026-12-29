@@ -8,7 +8,7 @@ A private period tracker that runs in the browser, works offline and keeps every
 
 ![Today, calendar and insights screens, plus Today in dark mode](docs/screenshots/overview.png)
 
-**Stack:** React 19, TypeScript, Vite 8, Dexie 4 (IndexedDB), installable PWA, Vitest, Python for the reference engine, GitHub Actions, live on GitHub Pages. 300 tests.
+**Stack:** React 19, TypeScript, Vite 8, Dexie 4 (IndexedDB), installable PWA, Vitest, Python for the reference engine, GitHub Actions, live on GitHub Pages. 302 tests.
 
 ## Contents
 
@@ -132,7 +132,7 @@ scripts/         regenerates the golden fixtures
 
 ## 6. Testing
 
-300 tests cover the engine, logging rules, backup, insights and interface logic. The engine exists twice, in Python for research and TypeScript for the app. Golden tests run both on the same inputs, so they cannot drift apart. Every push to `main` runs lint, tests and build before the site is deployed.
+302 tests cover the engine, logging rules, backup, insights and interface logic. The engine exists twice, in Python for research and TypeScript for the app. Golden tests run both on the same inputs, so they cannot drift apart. Every push to `main` runs lint, tests and build before the site is deployed.
 
 To change the engine: edit `python/analyze.py` and `src/engine/analyze.ts` together, run `npm run golden`, then `npm test`.
 

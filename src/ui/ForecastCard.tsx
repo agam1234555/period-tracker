@@ -3,18 +3,21 @@ import type { Forecast } from '../engine/forecast'
 import type { InProgress } from '../periodLogging'
 import { CycleRing } from './CycleRing'
 import { forecastText } from './forecastText'
+import { ringSeeds } from './ringDays'
 
 const fmt = (n: number) => new Date(n * 864e5).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
+const fmtDay = (n: number) => new Date(n * 864e5).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
 
-interface Props { f: Forecast | null; days: Days; today: number; ongoing: InProgress | null; showFertile: boolean; onMissed: () => void }
+interface Props { f: Forecast | null; days: Days; today: number; ongoing: InProgress | null; showFertile: boolean; expect: string | null; onMissed: () => void }
 
-export function ForecastCard({ f, days, today, ongoing, showFertile, onMissed }: Props) {
-  if (!f) return <section className="empty"><p>Log the day your period starts and your forecast appears here.</p></section>
+export function ForecastCard({ f, days, today, ongoing, showFertile, expect, onMissed }: Props) {
+  if (!f) return <section className="hero empty"><p>Log the day your period starts and your forecast appears here.</p></section>
   const t = forecastText(f, fmt)
   return (
     <section className="hero">
-      <CycleRing days={days} f={f} today={today} expected={ongoing?.expectedDays} showFertile={showFertile}
-        label={`Day ${f.cycleDay} of this cycle. ${ongoing ? 'Period in progress.' : `Next period: ${t.headline}. ${t.range}`}`}>
+      <CycleRing seeds={ringSeeds(days, f, today, ongoing?.expectedDays ?? [], showFertile)} today={today}
+        describe={(s) => ({ date: `${fmtDay(s.day)}, day ${s.day - f.lastStart + 1}`, line: s.text })}
+        label={`Today, day ${f.cycleDay} of this cycle. ${ongoing ? 'Period in progress.' : `Next period: ${t.headline}. ${t.range}`}`}>
         <span className="ring-top">{ongoing ? 'Period' : 'Next period'}</span>
         <strong className="ring-big">{ongoing ? `Day ${ongoing.dayNumber}` : t.headline}</strong>
         <span className="ring-sub">{ongoing ? `Usually ${ongoing.expectedLen} days` : t.range}</span>
@@ -26,6 +29,7 @@ export function ForecastCard({ f, days, today, ongoing, showFertile, onMissed }:
         {t.best && <div><dt>Best guess</dt><dd>{t.best}</dd></div>}
         {showFertile && f.late === 'on-time' && <div><dt>Fertile window</dt><dd>{t.fertile}</dd></div>}
       </dl>
+      {expect && <p className="expect">{expect}</p>}
       <details className="fold why">
         <summary><span>How this was worked out</span></summary>
         <p>{t.cycleLine}</p>

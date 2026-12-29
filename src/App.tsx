@@ -4,7 +4,7 @@ import { loadDays, loadLock, loadProfile, saveDays, saveProfile } from './db'
 import { isDemo } from './demo'
 import { isoDay, todayDayNum, type DayRecord, type Days } from './engine/analyze'
 import { forecast } from './engine/forecast'
-import { computeInsights } from './insights'
+import { computeInsights, expectNow } from './insights'
 import { computeHistory } from './history'
 import { RELOCK_MS } from './lock'
 import { cycleNotes } from './notes'
@@ -26,6 +26,8 @@ import { LockCard, ProfileCard } from './ui/Settings'
 import { Sheet } from './ui/Sheet'
 import { TabBar } from './ui/TabBar'
 import { TABS, type Tab } from './ui/tabs'
+import { VIBE_TEXT, vibeOf } from './ui/vibe'
+import { useWide } from './ui/useWide'
 import { subscribeDateRollover } from './ui/today'
 
 const DEMO = isDemo()
@@ -75,6 +77,9 @@ function Main() {
   const [report, setReport] = useState(false)
   const ongoing = useMemo(() => periodInProgress(days, today), [days, today])
 
+  const wide = useWide()
+  const vibe = vibeOf(f, ongoing?.dayNumber ?? null, today, showFertile)
+  const expect = expectNow(insights, ongoing ? 'period' : vibe === 'soon' ? 'pre' : null)
   const t = new Date(today * 864e5)
   const [tab, setTab] = useState<Tab>('today')
   const [view, setView] = useState<View>({ y: t.getUTCFullYear(), m: t.getUTCMonth() })
@@ -104,6 +109,7 @@ function Main() {
     setView({ y: at.getUTCFullYear(), m: at.getUTCMonth() })
     selectTab('calendar')
   }
+  const setup = loaded !== undefined && Object.keys(days).length === 0 && !setupSkipped
   const onDayChange = (date: string, next: DayRecord) => apply([{ date, next }])
 
   return (
@@ -114,42 +120,48 @@ function Main() {
           <a href={import.meta.env.BASE_URL}>Use the real app</a>
         </aside>
       )}
-      <main>
+      <main className={`${tab} v-${vibe}`}>
         <div id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         <header className="title">
-          <h1>{TABS.find((x) => x.id === tab)!.label}</h1>
+          <h1>{tab === 'today' ? <><span>{longDate(today)}</span>{VIBE_TEXT[vibe]}</> : TABS.find((x) => x.id === tab)!.label}</h1>
           {last && <button className="link" onClick={undo}>Undo</button>}
         </header>
 
-        {tab === 'today' && (
-          <>
-            {loaded !== undefined && Object.keys(days).length === 0 && !setupSkipped
-              ? <SetupCard today={today} profile={profile} onProfile={saveProfile} onApply={apply} onSkip={() => setSetupSkipped(true)} />
-              : <ForecastCard f={f} days={days} today={today} ongoing={ongoing} showFertile={showFertile} onMissed={findMissed} />}
-            <PeriodBar days={days} today={today} sel={today} ongoing={ongoing} onApply={apply} />
-            <DayEditor day={today} today={today} log={days[isoDay(today)]} onChange={onDayChange} />
-          </>
+        {tab === 'today' && (setup
+          ? <SetupCard today={today} profile={profile} onProfile={saveProfile} onApply={apply} onSkip={() => setSetupSkipped(true)} />
+          : (
+            <div className="split">
+              <ForecastCard f={f} days={days} today={today} ongoing={ongoing} showFertile={showFertile} expect={expect} onMissed={findMissed} />
+              <div className="side">
+                <PeriodBar days={days} today={today} sel={today} ongoing={ongoing} onApply={apply} />
+                <DayEditor day={today} today={today} log={days[isoDay(today)]} onChange={onDayChange} />
+              </div>
+            </div>
+          )
         )}
 
         {tab === 'calendar' && (
-          <>
-            <Calendar view={view} days={days} f={f} today={today} sel={sel} expected={ongoing?.expectedDays} showFertile={showFertile} onSel={(d) => { setSel(d); setSheet(true) }} onView={setView} />
-            <PeriodBar days={days} today={today} sel={sel} ongoing={ongoing} onApply={apply} />
-          </>
+          <div className="split">
+            <Calendar view={view} days={days} f={f} today={today} sel={sel} expected={ongoing?.expectedDays} showFertile={showFertile} onSel={(d) => { setSel(d); setSheet(!wide) }} onView={setView} />
+            <div className="side">
+              <PeriodBar days={days} today={today} sel={sel} ongoing={ongoing} onApply={apply} />
+              {wide && <DayEditor day={sel} today={today} log={days[isoDay(sel)]} onChange={onDayChange} />}
+            </div>
+          </div>
         )}
 
         {tab === 'insights' && report && <Report r={buildReport(history, insights, notes, age, today, fullDate)} onClose={() => setReport(false)} />}
         {tab === 'insights' && !report && (
-          <>
+          <div className="cols">
             <NotesCard notes={notes} />
             <HistoryCard history={history} />
-            <InsightsCard insights={insights} />
+            <InsightsCard insights={insights} days={days} />
             {history.rows.length > 0 && <button className="secondary" onClick={() => { setReport(true); window.scrollTo?.(0, 0) }}>Make a summary for a doctor</button>}
-          </>
+          </div>
         )}
 
         {tab === 'more' && (
-          <>
+          <div className="cols">
             <ProfileCard profile={profile} year={year} onChange={saveProfile} />
             <LockCard />
             <BackupPanel onRestored={() => setLast(null)} />
@@ -165,12 +177,12 @@ function Main() {
               {!DEMO && <p><a href="?demo">Look around with sample data</a> (kept separate from yours)</p>}
               <small>Predictions are estimates, not medical advice or contraception.</small>
             </section>
-          </>
+          </div>
         )}
         </div>
       </main>
 
-      <Sheet open={sheet && tab === 'calendar'} title={longDate(sel)} onClose={closeSheet}>
+      <Sheet open={sheet && !wide && tab === 'calendar'} title={longDate(sel)} onClose={closeSheet}>
         <DayEditor day={sel} today={today} log={days[isoDay(sel)]} onChange={onDayChange} />
       </Sheet>
 

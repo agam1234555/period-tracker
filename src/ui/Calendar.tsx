@@ -17,6 +17,7 @@ export function Calendar({ view, days, f, today, sel, expected, showFertile, onS
   const cells: (number | null)[] = [...Array(lead).fill(null), ...Array.from({ length: dim }, (_, i) => first + i)]
   const step = (d: number) => { const t = new Date(Date.UTC(view.y, view.m + d, 1)); onView({ y: t.getUTCFullYear(), m: t.getUTCMonth() }) }
 
+  const thisMonth = today >= first && today < first + dim
   const live = f && f.late !== 'paused' ? f : null
   const inRange = (n: number) => !!live && n >= live.rangeLo && n <= live.rangeHi && n >= today
   const inLater = (n: number) => !!live && live.later.some((c) => n >= c.s && n < c.s + live.periodLen)
@@ -55,10 +56,11 @@ export function Calendar({ view, days, f, today, sel, expected, showFertile, onS
     <section className="cal">
       <div className="nav">
         <button className="link" onClick={() => step(-1)} aria-label="Previous month">‹</button>
-        <strong>{MONTHS[view.m]} {view.y}</strong>
+        <strong aria-live="polite">{MONTHS[view.m]} {view.y}</strong>
         <button className="link" onClick={() => step(1)} aria-label="Next month">›</button>
       </div>
-      <div className="grid"
+      {!thisMonth && <button className="link back" onClick={() => { const t = new Date(today * 864e5); onView({ y: t.getUTCFullYear(), m: t.getUTCMonth() }) }}>Go to this month</button>}
+      <div className="grid" key={first}
         onTouchStart={(e) => { const t = e.touches[0]; touch.current = { x: t.clientX, y: t.clientY } }}
         onTouchEnd={(e) => {
           const s0 = touch.current; touch.current = null

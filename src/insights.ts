@@ -140,3 +140,28 @@ export function computeInsights(days: Days): Insights {
   }
   return out
 }
+
+export const STRIP_BINS = 28
+/** How often a symptom was logged along the cycle: share of tracked cycles per 1/28th of the cycle, scaled to its own peak (0-1). */
+export function symptomStrip(days: Days, key: string): number[] {
+  const { st } = periodStarts(days)
+  const bins = Array.from({ length: STRIP_BINS }, () => new Set<number>())
+  for (const [iso, r] of Object.entries(days)) {
+    if (!r.s?.includes(key)) continue
+    const n = dayNum(iso), i = st.findIndex((s, k) => n >= s && k + 1 < st.length && n < st[k + 1])
+    if (i < 0) continue
+    const len = st[i + 1] - st[i]
+    if (len < MIN_CYCLE || len > MAX_CYCLE) continue
+    bins[Math.min(STRIP_BINS - 1, Math.floor(((n - st[i]) / len) * STRIP_BINS))].add(i)
+  }
+  const top = Math.max(1, ...bins.map((b) => b.size))
+  return bins.map((b) => b.size / top)
+}
+
+/** One line for the Today screen when a logged pattern matches where the person is now. */
+export function expectNow(i: Insights, phase: Phase | null): string | null {
+  if (!phase || phase === 'rest') return null
+  const names = i.symptoms.filter((s) => s.phase === phase).slice(0, 2).map((s) => s.label.toLowerCase())
+  if (!names.length) return null
+  return `You often log ${names.join(' and ')} ${phase === 'pre' ? 'around now, just before your period' : 'during your period'}.`
+}

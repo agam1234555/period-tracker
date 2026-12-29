@@ -1,34 +1,51 @@
-import { isoDay, type Days } from '../engine/analyze'
-import type { Forecast } from '../engine/forecast'
-import type { ReactNode } from 'react'
+import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { tap } from './haptics'
+import { seedAt, type Seed } from './ringDays'
 
-const MAX_SEEDS = 75
-/** One seed per day of this cycle, laid out like a cut pomegranate. Heavier flow and today reach further out. */
-export function CycleRing({ days, f, today, expected, showFertile, label, children }: {
-  days: Days; f: Forecast; today: number; expected?: number[]; showFertile: boolean; label: string; children: ReactNode
+let bloomed = false // the opening motion plays once per visit, not on every return to Today
+
+/** One seed per day of this cycle, laid out like a cut pomegranate. Tap a seed, or use the arrow keys, to read that day. */
+export function CycleRing({ seeds, today, label, describe, children }: {
+  seeds: Seed[]; today: number; label: string; describe: (s: Seed) => { date: string; line: string }; children: ReactNode
 }) {
-  const end = f.late === 'paused' ? today : Math.max(f.rangeHi, today)
-  const n = Math.min(MAX_SEEDS, end - f.lastStart + 1)
+  const [picked, setPicked] = useState<number | null>(null)
+  const [bloom] = useState(() => { const first = !bloomed; bloomed = true; return first })
+  const n = seeds.length, now = Math.min(n - 1, Math.max(0, today - seeds[0].day))
+  const sel = picked !== null && picked < n ? picked : null
+  const shown = sel === null ? null : describe(seeds[sel])
   const width = Math.min(17, (2 * Math.PI * 122) / n - 2.5)
+
+  const pick = (e: PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect(), k = 340 / r.width
+    const i = seedAt((e.clientX - r.left - r.width / 2) * k, (e.clientY - r.top - r.height / 2) * k, n, 90)
+    const next = i === now || i === sel ? null : i
+    if (next !== sel) { tap(); setPicked(next) }
+  }
+  const onKey = (e: KeyboardEvent) => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0
+    if (e.key === 'Escape') return setPicked(null)
+    if (!step) return
+    e.preventDefault()
+    setPicked(((sel ?? now) + step + n) % n)
+  }
   return (
     <div className="ring">
-      <svg viewBox="-170 -170 340 340" role="img" aria-label={label}>
-        {Array.from({ length: n }, (_, i) => {
-          const d = f.lastStart + i, r = days[isoDay(d)]
-          const isToday = d === today
-          const kind = r?.p ? 'period'
-            : expected?.includes(d) ? 'exp'
-            : f.late !== 'paused' && d >= f.rangeLo && d >= today ? 'predicted'
-            : showFertile && d >= f.fertileFrom && d <= f.fertileTo ? 'fertile' : 'plain'
-          const len = isToday ? 46 : r?.p ? 30 + 4 * (r.f ?? 2) : kind === 'plain' ? 24 : 32
+      <svg viewBox="-170 -170 340 340" className={bloom ? 'bloom' : undefined} role="slider" tabIndex={0} aria-label="Days of this cycle"
+        aria-valuemin={1} aria-valuemax={n} aria-valuenow={(sel ?? now) + 1} aria-valuetext={shown ? `${shown.date}. ${shown.line}` : label} onClick={pick as never} onKeyDown={onKey}>
+        {seeds.map((s, i) => {
+          const len = i === now ? 46 : s.kind === 'period' ? 30 + 4 * s.flow : s.kind === 'plain' ? 24 : 32
           const w = width / 2, a = 104, b = a + len
           return (
-            <path key={d} className={`seed ${kind}${isToday ? ' now' : ''}${d > today ? ' ahead' : ''}`} transform={`rotate(${(i * 360) / n})`}
-              d={`M0 ${-a} C${w * 0.7} ${-a - len * 0.2} ${w} ${-a - len * 0.5} ${w} ${-b + w} A${w} ${w} 0 0 0 ${-w} ${-b + w} C${-w} ${-a - len * 0.5} ${-w * 0.7} ${-a - len * 0.2} 0 ${-a}Z`} />
+            <g key={s.day} transform={`rotate(${(i * 360) / n})`}>
+              <path className={`seed ${s.kind}${i === now ? ' now' : ''}${s.day > today ? ' ahead' : ''}${i === sel ? ' picked' : ''}`} style={bloom ? { animationDelay: `${i * 12}ms` } : undefined}
+                d={`M0 ${-a} C${w * 0.7} ${-a - len * 0.2} ${w} ${-a - len * 0.5} ${w} ${-b + w} A${w} ${w} 0 0 0 ${-w} ${-b + w} C${-w} ${-a - len * 0.5} ${-w * 0.7} ${-a - len * 0.2} 0 ${-a}Z`} />
+            </g>
           )
         })}
       </svg>
-      <div className="ring-in">{children}</div>
+      <div className="ring-in">
+        {shown ? <><span className="ring-top">{shown.date}</span><strong className="ring-mid">{shown.line}</strong><button className="link" onClick={() => setPicked(null)}>Back to today</button></> : children}
+      </div>
     </div>
   )
 }

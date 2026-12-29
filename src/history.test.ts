@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { barPct, chartBars, computeHistory } from './history'
+import { computeHistory } from './history'
 import { dayNum, isoDay, type Days } from './engine/analyze'
 
 const D0 = dayNum('2026-01-01')
@@ -66,22 +66,3 @@ describe('computeHistory', () => {
   })
 })
 
-describe('chart', () => {
-  it('counted cycles only, oldest to newest', () => {
-    const h = computeHistory(mk(cum([26, 70, 30, 28])), D0 + 400)
-    expect(chartBars(h)).toEqual({ values: [26, 30, 28], top: 30 })
-  })
-  it('keeps only the latest N bars', () => {
-    const h = computeHistory(mk(cum(Array.from({ length: 15 }, (_, i) => 24 + i))), D0 + 900)
-    const { values } = chartBars(h, 12)
-    expect(values).toHaveLength(12)
-    expect(values[values.length - 1]).toBe(24 + 14)
-  })
-  it('empty history gives an empty chart', () => expect(chartBars(computeHistory({}, D0))).toEqual({ values: [], top: 0 }))
-  it('bar heights are honest ratios from zero', () => {
-    expect(barPct(30, 30)).toBe(100)
-    expect(barPct(15, 30)).toBe(50)
-    expect(barPct(28, 30)).toBe(93)
-    expect(barPct(5, 0)).toBe(0)
-  })
-})
