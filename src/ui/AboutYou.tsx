@@ -1,10 +1,10 @@
 import { useId } from 'react'
-import { ageOf, AGE_MAX, AGE_MIN, limitsFor, priorFor, USUAL_MAX, USUAL_MIN, type Profile } from '../profile'
+import { ageOf, isTeen, AGE_MAX, AGE_MIN, limitsFor, priorFor, USUAL_MAX, USUAL_MIN, type Profile } from '../profile'
 
 /** Birth year and usual cycle length. Used in first-run setup and in settings. */
 export function AboutYou({ profile, year, onChange }: { profile: Profile; year: number; onChange: (p: Profile) => void }) {
   const id = useId()
-  const age = ageOf(profile, year), lim = limitsFor(age)
+  const age = ageOf(profile, year), lim = limitsFor(age, isTeen(profile, year))
   return (
     <div className="about">
       <label className="field" htmlFor={`${id}y`}><span>Birth year (optional)</span>

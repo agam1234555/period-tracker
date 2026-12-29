@@ -2,7 +2,7 @@
 // File format v2: { app: 'cycle', version: 2, exportedAt: ISO string, days: { 'YYYY-MM-DD': { p?, t?, f?, lh?, s?, m?, pe? } } }
 // v3 adds an optional `profile`. v1 (no s / m) and v2 files are still accepted.
 import { dayNum, isoDay, type DayRecord, type Days } from './engine/analyze'
-import { cleanProfile, type Profile } from './profile'
+import { cleanProfile, withOldAgeBand, type Profile } from './profile'
 import { canonicalSymptoms, isMood, isSymptomKey } from './symptoms'
 
 export const BACKUP_VERSION = 3
@@ -84,5 +84,5 @@ export function validateBackup(text: string): BackupResult {
   const kept = Object.keys(days).sort()
   // Replacing real data with nothing is almost certainly a mistake (wrong file), so refuse.
   if (!kept.length) return { ok: false, error: 'This backup contains no logged days.' }
-  return { ok: true, days, ...(isPlainObject(raw.profile) ? { profile: cleanProfile(raw.profile) } : {}), summary: { count: kept.length, first: kept[0], last: kept[kept.length - 1] } }
+  return { ok: true, days, ...(isPlainObject(raw.profile) ? { profile: cleanProfile(raw.profile) } : isPlainObject(raw.settings) ? { profile: withOldAgeBand({}, raw.settings.ageBand) } : {}), summary: { count: kept.length, first: kept[0], last: kept[kept.length - 1] } }
 }

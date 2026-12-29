@@ -8,7 +8,7 @@ import { computeInsights, expectNow } from './insights'
 import { computeHistory } from './history'
 import { RELOCK_MS } from './lock'
 import { cycleNotes } from './notes'
-import { ageOf, fertileShown, limitsFor, priorFor, type Profile } from './profile'
+import { ageOf, fertileShown, isTeen, limitsFor, priorFor, type Profile } from './profile'
 import { listPeriods, periodSpan } from './periods'
 import { buildReport } from './report'
 import { periodInProgress, type Change } from './periodLogging'
@@ -73,12 +73,12 @@ function Main() {
   const days: Days = loaded ?? NO_DAYS
   const profile = useLiveQuery(loadProfile, []) ?? NO_PROFILE
   const year = new Date(today * 864e5).getUTCFullYear()
-  const age = ageOf(profile, year)
+  const age = ageOf(profile, year), teen = isTeen(profile, year)
   const showFertile = fertileShown(profile, year)
   const f = useMemo(() => forecast(days, today, priorFor(profile, year)), [days, today, profile, year])
   const insights = useMemo(() => computeInsights(days), [days])
   const history = useMemo(() => computeHistory(days, today), [days, today])
-  const notes = useMemo(() => cycleNotes(history, limitsFor(age)), [history, age])
+  const notes = useMemo(() => cycleNotes(history, limitsFor(age, teen)), [history, age, teen])
   const [report, setReport] = useState(false)
   const ongoing = useMemo(() => periodInProgress(days, today), [days, today])
   const openStart = ongoing?.start ?? null

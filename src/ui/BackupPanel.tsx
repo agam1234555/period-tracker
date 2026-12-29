@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { backupStatus } from '../backupReminder'
 import { backupFilename, exportBackup, validateBackup, type BackupSummary } from '../backup'
 import { decryptBackup, encryptBackup, isEncryptedBackup } from '../crypto'
+import { isAndroidApp, saveFile } from '../native'
 import type { Profile } from '../profile'
 import { db, getLastBackupAt, loadDays, loadProfile, replaceAllDays, setLastBackupAt } from '../db'
 import type { Days } from '../engine/analyze'
@@ -32,14 +33,19 @@ export function BackupPanel({ onRestored }: { onRestored: () => void }) {
   const download = async () => {
     const now = new Date()
     const plain = exportBackup(await loadDays(), now, await loadProfile())
-    const blob = new Blob([password ? await encryptBackup(plain, password) : plain], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = backupFilename(now)
-    a.click()
+    const text = password ? await encryptBackup(plain, password) : plain
+    if (isAndroidApp()) {
+      try { if (!(await saveFile(backupFilename(now), 'application/json', text))) return setMsg(null) }
+      catch { return setMsg({ kind: 'err', text: 'The backup could not be saved there. Try another folder.' }) }
+    } else {
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = backupFilename(now)
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    }
     await setLastBackupAt(now.toISOString())
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
     setMsg({ kind: 'ok', text: password ? 'Protected backup downloaded. It cannot be opened without that password.' : 'Backup downloaded. Anyone who has the file can read it, so keep it somewhere private.' })
     setPassword('')
   }

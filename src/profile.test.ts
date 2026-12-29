@@ -3,7 +3,7 @@ import { isoDay, type Days } from './engine/analyze'
 import { forecast } from './engine/forecast'
 import { computeHistory } from './history'
 import { cycleNotes } from './notes'
-import { ageOf, cleanProfile, fertileShown, limitsFor, priorFor } from './profile'
+import { ageOf, cleanProfile, fertileShown, limitsFor, priorFor, withOldAgeBand, isTeen } from './profile'
 
 const Y = 2026, S = 20000
 const log = (starts: number[], plen = 5): Days => {
@@ -53,5 +53,19 @@ describe('cycle notes', () => {
     expect(cycleNotes(h([0], 95), limitsFor(15)).map((n) => n.key)).toEqual(['gap'])
     expect(cycleNotes(h([0, 28, 57, 85], 95, 9), limitsFor(30)).map((n) => n.key)).toEqual(['bleeding'])
     expect(cycleNotes(h([0, 25, 62, 90], 95), limitsFor(30)).map((n) => n.key)).toEqual(['varies'])
+  })
+})
+
+describe('age group from the first Android app', () => {
+  it('keeps an under-18 person on the teenage start with fertile days hidden', () => {
+    const p = withOldAgeBand({}, 'under18')
+    expect(priorFor(p, 2026).mu).toBe(32)
+    expect(fertileShown(p, 2026)).toBe(false)
+    expect(isTeen(cleanProfile(p), 2026)).toBe(true)
+  })
+  it('gives way to a birth year, and other groups change nothing', () => {
+    expect(isTeen(withOldAgeBand({ birthYear: 1999 }, 'under18'), 2026)).toBe(false)
+    expect(isTeen(cleanProfile({ birthYear: 1999, teen: true }), 2026)).toBe(false)
+    expect(withOldAgeBand({}, '40plus')).toEqual({})
   })
 })

@@ -3,13 +3,14 @@ import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
 
 // Set BASE_PATH=/repo-name/ when deploying to GitHub Pages. Cloudflare Pages: leave unset.
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: process.env.BASE_PATH ?? '/',
   build: { target: 'es2022' }, // main.tsx uses top-level await
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      disable: mode === 'native', // the Android app already has every file inside the APK
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       workbox: { globPatterns: ['**/*.{js,css,html,woff2}'] }, // the font must work offline too
       manifest: {
@@ -34,4 +35,4 @@ export default defineConfig({
     }),
   ],
   test: { environment: 'node', include: ['src/**/*.test.ts'] },
-})
+}))

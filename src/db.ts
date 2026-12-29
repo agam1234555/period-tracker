@@ -2,7 +2,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { isDemo } from './demo'
 import type { DayRecord, Days } from './engine/analyze'
-import { cleanProfile, type Profile } from './profile'
+import { cleanProfile, withOldAgeBand, type Profile } from './profile'
 import type { LockRecord } from './lock'
 
 export interface DayRow extends DayRecord {
@@ -54,7 +54,7 @@ export async function replaceAllDays(days: Days, profile?: Profile): Promise<voi
 }
 
 const PROFILE_KEY = 'profile'
-export const loadProfile = async (): Promise<Profile> => cleanProfile((await db.meta.get(PROFILE_KEY))?.value)
+export const loadProfile = async (): Promise<Profile> => withOldAgeBand(cleanProfile((await db.meta.get(PROFILE_KEY))?.value), (await db.meta.get('ageBand'))?.value)
 export const saveProfile = async (p: Profile): Promise<void> => { await db.meta.put({ key: PROFILE_KEY, value: cleanProfile(p) }) }
 
 const LOCK_KEY = 'lock'

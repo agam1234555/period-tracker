@@ -8,7 +8,7 @@ A private period tracker that runs in the browser, works offline and keeps every
 
 ![Today, calendar and insights screens, plus Today in dark mode](docs/screenshots/overview.png)
 
-**Stack:** React 19, TypeScript, Vite 8, Dexie 4 (IndexedDB), installable PWA, Vitest, Python for the reference engine, GitHub Actions, live on GitHub Pages. 305 tests.
+**Stack:** React 19, TypeScript, Vite 8, Dexie 4 (IndexedDB), installable PWA, Android app (Capacitor 8), Vitest, Python for the reference engine, GitHub Actions, live on GitHub Pages. 311 tests.
 
 ## Contents
 
@@ -115,6 +115,15 @@ npm run dev        # http://localhost:5173  (add ?demo for sample data)
 
 Other commands: `npm test`, `npm run build`, `npm run preview`, `npm run lint`.
 
+**Android app.** Needs JDK 21 or newer and the Android SDK (platform 36).
+
+```bash
+npm run build:native                            # web build, copied into android/
+cd android && ./gradlew assembleRelease         # APK in app/build/outputs/apk/release
+```
+
+Android only updates an installed app when the app ID (`com.agam.cycletracker`) and the signing key are the same and `versionCode` in `android/app/build.gradle` is higher. The release build is signed with the computer's own debug key, because the first APK was. The app asks for no permissions, not even internet access.
+
 ## 5. Project structure
 
 ```
@@ -126,6 +135,7 @@ src/
   demo.ts        sample data for ?demo, kept in its own database
   insights.ts    where symptoms and mood fall in the cycle
   backup.ts      export, validation and restore
+android/         Android app shell (Capacitor)
 python/          reference version of the engine
 research/        backtest script and results workbook
 scripts/         regenerates the golden fixtures
@@ -133,7 +143,7 @@ scripts/         regenerates the golden fixtures
 
 ## 6. Testing
 
-305 tests cover the engine, logging rules, backup, insights and interface logic. The engine exists twice, in Python for research and TypeScript for the app. Golden tests run both on the same inputs, so they cannot drift apart. Every push to `main` runs lint, tests and build before the site is deployed.
+311 tests cover the engine, logging rules, backup, insights and interface logic. The engine exists twice, in Python for research and TypeScript for the app. Golden tests run both on the same inputs, so they cannot drift apart. Every push to `main` runs lint, tests and build before the site is deployed.
 
 To change the engine: edit `python/analyze.py` and `src/engine/analyze.ts` together, run `npm run golden`, then `npm test`.
 
@@ -150,6 +160,8 @@ To change the engine: edit `python/analyze.py` and `src/engine/analyze.ts` toget
 | Past periods | `src/periods.ts`, `src/ui/PeriodsCard.tsx` |
 | Doctor summary and notes | `src/report.ts`, `src/notes.ts` |
 | Passcode | `src/lock.ts`, `src/ui/LockScreen.tsx` |
+| Back button steps out one level | `src/ui/useBack.ts` |
+| Install button and Android app | `src/install.ts`, `src/native.ts`, `android/` |
 | Demo with sample data | `src/demo.ts` |
 
 ## 8. Design decisions

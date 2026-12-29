@@ -11,6 +11,3 @@ export function listenForInstall() {
 export const canInstall = () => saved !== null
 export const onInstallChange = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 export async function install() { const e = saved; set(null); await e?.prompt() } // a prompt can be used once
-
-/** Running inside the Android app (the APK) rather than a browser. */
-export const isAndroidApp = (): boolean => (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.() ?? false

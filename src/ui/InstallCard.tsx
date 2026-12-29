@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import { canInstall, install, isAndroidApp, onInstallChange } from '../install'
+import { canInstall, install, onInstallChange } from '../install'
+import { isAndroidApp } from '../native'
 
 export function InstallCard() {
   const ready = useSyncExternalStore(onInstallChange, canInstall)

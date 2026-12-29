@@ -6,6 +6,7 @@ export interface Profile {
   birthYear?: number
   usualCycle?: number // days, as the person describes it
   showFertile?: boolean // undefined = automatic (off under 18)
+  teen?: true // the first Android app stored only an age group; this keeps 'under 18' until a birth year is given
 }
 
 export const USUAL_MIN = 18
@@ -25,11 +26,16 @@ export function cleanProfile(v: unknown): Profile {
   if (by !== undefined) out.birthYear = by
   if (uc !== undefined) out.usualCycle = uc
   if (typeof r.showFertile === 'boolean') out.showFertile = r.showFertile
+  if (by === undefined && r.teen === true) out.teen = true
   return out
 }
 
 /** Age this year. A birth year alone can be one year too high, which does not matter for these bands. */
 export const ageOf = (p: Profile, year: number): number | null => (p.birthYear === undefined ? null : year - p.birthYear)
+export const isTeen = (p: Profile, year: number): boolean => { const age = ageOf(p, year); return age === null ? p.teen === true : age < 18 }
+
+/** Settings from the first Android app: { ageBand: 'under18' | '18to39' | '40plus' }. Only under 18 changes anything here. */
+export const withOldAgeBand = (p: Profile, band: unknown): Profile => (p.birthYear === undefined && band === 'under18' ? { ...p, teen: true } : p)
 
 /**
  * Typical cycle length and person-level spread by age.
@@ -53,18 +59,15 @@ export const AGE_BANDS: readonly { under: number; mu: number; sd: number }[] = [
 /** Where this person's forecast starts. Their own usual length beats the average for their age. */
 export function priorFor(p: Profile, year: number): Prior {
   const age = ageOf(p, year)
-  const band = age === null ? DEFAULT_PRIOR : AGE_BANDS.find((b) => age < b.under)!
+  const band = age === null ? (isTeen(p, year) ? AGE_BANDS[0] : DEFAULT_PRIOR) : AGE_BANDS.find((b) => age < b.under)!
   return { mu: p.usualCycle ?? band.mu, sd: band.sd }
 }
 
 /** Usual limits. Teenagers: 21-45 days (Popat 2008, PMC2755071). Adults: 24-38 days, up to 8 days of bleeding (FIGO, via Merck Manual). */
 export interface Limits { min: number; max: number; bleed: number; teen: boolean }
-export function limitsFor(age: number | null): Limits {
-  return age !== null && age < 18 ? { min: 21, max: 45, bleed: 7, teen: true } : { min: 24, max: 38, bleed: 8, teen: false }
+export function limitsFor(age: number | null, teen = age !== null && age < 18): Limits {
+  return teen ? { min: 21, max: 45, bleed: 7, teen: true } : { min: 24, max: 38, bleed: 8, teen: false }
 }
 
 /** Fertile days are hidden by default under 18: many early cycles have no ovulation, so an estimate would mislead. */
-export const fertileShown = (p: Profile, year: number): boolean => {
-  const age = ageOf(p, year)
-  return p.showFertile ?? !(age !== null && age < 18)
-}
+export const fertileShown = (p: Profile, year: number): boolean => p.showFertile ?? !isTeen(p, year)

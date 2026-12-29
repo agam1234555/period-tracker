@@ -2,6 +2,7 @@
    Ink on colour everywhere, never grey on colour. Mint is only ever "fertile". */
 :root {
   color-scheme: light dark;
+  --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)); --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)); /* the Android app sets the first ones on older phones */
   --bg: #f8f3ff; --card: #fff; --well: #f1e9fd; --text: #210b2c; --muted: #67546f; --line: #e3d6f0;
   --seed: #dc1656; --on-seed: #fff; --seed-text: #c00f49; --seed-soft: #ffc4d8; --seed-mid: #dc1656; --seed-deep: #960a3b;
   --plain: #dccdf0; --fertile: #8ff0d4; --fertile-line: #067a63; --sun: #ffc933; --danger: #b3261e;
@@ -27,7 +28,7 @@ html, body { overscroll-behavior-y: none; }
 body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 1.0625rem; line-height: 1.45; -webkit-text-size-adjust: 100%; }
 button, input, select { font: inherit; color: inherit; }
 button, summary, label.switch { touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
-main { max-width: 460px; margin: 0 auto; padding: calc(8px + env(safe-area-inset-top)) 18px calc(var(--tabh) + 32px + env(safe-area-inset-bottom)); }
+main { max-width: 460px; margin: 0 auto; padding: calc(8px + var(--safe-top)) 18px calc(var(--tabh) + 32px + var(--safe-bottom)); }
 p { margin: 6px 0; }
 h2 { margin: 0 0 8px; font-family: var(--loud); font-size: 1.1rem; font-weight: 750; letter-spacing: -.03em; line-height: 1.2; }
 small, .lbl { font-size: .875rem; color: var(--muted); }
@@ -198,14 +199,14 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .moodrow li { display: grid; justify-items: start; gap: 2px; line-height: 1.25; }
 
 /* Tab bar and sheet */
-.tabs { position: fixed; inset: auto 0 0; z-index: 20; background: var(--card); padding-bottom: env(safe-area-inset-bottom); }
+.tabs { position: fixed; inset: auto 0 0; z-index: 20; background: var(--card); padding-bottom: var(--safe-bottom); }
 .tabs-in { display: flex; max-width: 460px; margin: 0 auto; }
 .tab { flex: 1; min-height: var(--tabh); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; background: none; color: var(--muted); font-size: .8rem; cursor: pointer; transition: transform .1s; }
 .tab svg { padding: 3px 14px; width: 54px; height: 30px; border-radius: 15px; transition: background .16s ease; }
 .tab[aria-selected="true"] { color: var(--text); font-weight: 700; }
 .tab[aria-selected="true"] svg { background: var(--lilac); color: var(--ink); }
 .backdrop { position: fixed; inset: 0; z-index: 30; background: #1b0f2099; animation: fade .15s ease-out; }
-.sheet { position: fixed; inset: auto 0 0; z-index: 31; max-width: 460px; margin: 0 auto; max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--card); border-radius: 24px 24px 0 0; padding: 8px 18px calc(20px + env(safe-area-inset-bottom)); animation: up .38s var(--drawer); outline: none; }
+.sheet { position: fixed; inset: auto 0 0; z-index: 31; max-width: 460px; margin: 0 auto; max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--card); border-radius: 24px 24px 0 0; padding: 8px 18px calc(20px + var(--safe-bottom)); animation: up .38s var(--drawer); outline: none; }
 .sheet-top { position: sticky; top: -8px; z-index: 1; margin: -8px -18px 0; padding: 8px 18px 0; background: var(--card); touch-action: none; }
 .sheet .grab { width: 38px; height: 5px; border-radius: 3px; background: var(--line); margin: 4px auto 6px; }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; }
@@ -248,7 +249,8 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .lock { min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
 .lock h1 { margin: 0; font-family: var(--loud); font-size: 1.45rem; font-weight: 800; letter-spacing: -.035em; }
 .lock form { display: grid; gap: 12px; }
-.demo-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; padding: 8px 16px; background: var(--btn); color: var(--on-btn); font-size: .9rem; }
+.demo-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; padding: calc(8px + var(--safe-top)) 16px 8px; background: var(--btn); color: var(--on-btn); font-size: .9rem; }
+.demo-bar + main { padding-top: 8px; }
 .demo-bar a { color: inherit; font-weight: 650; }
 .report h2 { font-size: 1.5rem; margin-top: 18px; }
 .report h3, .report caption { font-size: 1.1rem; font-weight: 650; text-align: left; margin: 18px 0 4px; }
@@ -311,7 +313,7 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
   .cal .nav, .cal .legend { margin-inline: 14px; }
   .grid { gap: 2px; }
   .today .split, .today .side, .today .pbar:not(.card) { display: contents; }
-  .today .pbar:not(.card) > .primary, .today .pbar:not(.card) > .stack:has(.primary) { position: sticky; bottom: calc(var(--tabh) + 10px + env(safe-area-inset-bottom)); z-index: 5; margin: 0 0 16px; }
+  .today .pbar:not(.card) > .primary, .today .pbar:not(.card) > .stack:has(.primary) { position: sticky; bottom: calc(var(--tabh) + 10px + var(--safe-bottom)); z-index: 5; margin: 0 0 16px; }
   .today .pbar .primary { min-height: 56px; box-shadow: 0 0 0 5px var(--bg); }
 }
 @media (max-height: 480px) and (max-width: 899px) { .today .pbar:not(.card) > * { position: static !important; } }

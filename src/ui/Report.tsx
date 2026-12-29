@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { printPage } from '../native'
 import { reportText, type ReportData } from '../report'
 
 export function Report({ r, onClose }: { r: ReportData; onClose: () => void }) {
@@ -8,7 +9,7 @@ export function Report({ r, onClose }: { r: ReportData; onClose: () => void }) {
     <section className="report">
       <div className="row noprint">
         <button className="chip" onClick={onClose}>Back to insights</button>
-        <button className="chip on" onClick={() => window.print()}>Print or save as PDF</button>
+        <button className="chip on" onClick={printPage}>Print or save as PDF</button>
         <button className="chip" onClick={copy}>{copied ? 'Copied' : 'Copy as text'}</button>
       </div>
       {copied === false && <p role="alert" className="err noprint">Copying is blocked here. Use print instead.</p>}

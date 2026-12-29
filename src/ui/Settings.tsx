@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { loadLock, saveLock } from '../db'
 import { checkPin, makeLock, PIN_RE } from '../lock'
-import { fertileShown, type Profile } from '../profile'
+import { fertileShown, isTeen, type Profile } from '../profile'
 import { AboutYou } from './AboutYou'
 
 export function ProfileCard({ profile, year, onChange }: { profile: Profile; year: number; onChange: (p: Profile) => void }) {
@@ -13,7 +13,7 @@ export function ProfileCard({ profile, year, onChange }: { profile: Profile; yea
       <label className="switch"><span>Show fertile days</span>
         <input type="checkbox" role="switch" checked={fertileShown(profile, year)} onChange={(e) => onChange({ ...profile, showFertile: e.target.checked })} /><i aria-hidden="true" />
       </label>
-      {profile.birthYear !== undefined && year - profile.birthYear < 18 && <p className="lbl">Off by default under 18, because ovulation is often irregular in the first years and an estimate could mislead.</p>}
+      {isTeen(profile, year) && <p className="lbl">Off by default under 18, because ovulation is often irregular in the first years and an estimate could mislead.</p>}
     </section>
   )
 }
